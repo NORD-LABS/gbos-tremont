@@ -5,12 +5,15 @@
 # + Tremont FIPS BoringSSL + curated Android 17 non-AVX donors + Tremont Mesa ANV Vulkan
 # + Jasper Lake i915/iwlwifi/ibt/SOF firmware + R753T-C7NK firmware/eMMC safety lockdown.
 set -eu
-export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
+[ -d /Applications/Docker.app/Contents/Resources/bin ] && PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
+export PATH
 
-BASE=${WORKSPACE_DIR:-$REPO_ROOT/..}
-GBOS_HOST=$BASE/research/gbos-x86
-WORK=$BASE/work
-TREMONT=$BASE/gbos-tremont
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+REPO_ROOT=${REPO_ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}
+BASE=${WORKSPACE_DIR:-$(cd "$REPO_ROOT/.." && pwd)}
+GBOS_HOST=${GBOS_X86_DIR:-"$BASE/gbos-x86"}
+WORK=${WORK_DIR:-"$BASE/work"}
+TREMONT="$REPO_ROOT"
 OUT=$TREMONT/out/dist
 STAGE=$OUT/stage
 IMG_NAME=gbos-tremont-r753t

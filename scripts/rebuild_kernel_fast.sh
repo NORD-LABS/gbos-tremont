@@ -1,8 +1,10 @@
 #!/bin/sh
 # Fast ~20s incremental rebuild of isa_emu.c -> bzImage -> BOOTX64.EFI + in-place GPT EFI update
 set -eu
-export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
-T=${REPO_ROOT}
+[ -d /Applications/Docker.app/Contents/Resources/bin ] && PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
+export PATH
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+T=${REPO_ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}
 CLANG_DIR=/build/inputs/clang-r584948b
 
 docker run --rm --platform linux/amd64 \

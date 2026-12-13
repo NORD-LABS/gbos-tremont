@@ -5,11 +5,14 @@
 #   - Safety lockdown (spi_intel/tpm blacklisted, efi_pstore disabled)
 #   - Embedded BusyBox stage0 initramfs
 set -eu
-export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
+[ -d /Applications/Docker.app/Contents/Resources/bin ] && PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
+export PATH
 
-GBOS_HOST=${GBOS_X86_DIR:-$REPO_ROOT/../gbos-x86}
-TREMONT_ROOT=${REPO_ROOT}
-OUT=$TREMONT_ROOT/out/kernel
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+REPO_ROOT=${REPO_ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}
+GBOS_HOST=${GBOS_X86_DIR:-"$REPO_ROOT/../gbos-x86"}
+TREMONT_ROOT="$REPO_ROOT"
+OUT=${OUT:-"$TREMONT_ROOT/out/kernel"}
 mkdir -p "$OUT"
 JOBS=${1:-16}
 VOL=gbos-ksrc

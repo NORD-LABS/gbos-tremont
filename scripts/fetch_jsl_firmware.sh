@@ -6,9 +6,11 @@
 #   - regulatory.db + regulatory.db.p7s
 #   - sof-bin (Intel SOF Jasper Lake audio firmware & topologies)
 set -eu
-TREMONT_ROOT=${REPO_ROOT}
-OUT=${1:-$TREMONT_ROOT/out/firmware}
-W=${WORK_DIR:-$REPO_ROOT/../work}/fw-cache
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+REPO_ROOT=${REPO_ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}
+TREMONT_ROOT="$REPO_ROOT"
+OUT=${1:-"$TREMONT_ROOT/out/firmware"}
+W=${FW_CACHE_DIR:-"${WORK_DIR:-$REPO_ROOT/../work}/fw-cache"}
 mkdir -p "$W" "$OUT"
 
 if [ ! -d "$W/linux-firmware/.git" ]; then

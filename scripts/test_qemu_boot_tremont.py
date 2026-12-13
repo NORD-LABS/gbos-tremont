@@ -12,7 +12,10 @@ import subprocess
 import sys
 import time
 
-TREMONT = "${REPO_ROOT}"
+TREMONT = os.environ.get(
+    "REPO_ROOT",
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+)
 DEFAULT_IMG = os.path.join(TREMONT, "out/dist/gbos-tremont-r753t.img")
 DEFAULT_KERNEL = os.path.join(TREMONT, "out/kernel/BOOTX64.EFI")
 WORK = os.path.join(TREMONT, "out/qemu-boot")

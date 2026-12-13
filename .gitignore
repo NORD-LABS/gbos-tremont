@@ -1,0 +1,44 @@
+# Build outputs, disk images, extracted partitions, and logs (NEVER commit!)
+out/
+work/
+build/
+dist/
+stage/
+
+# Proprietary images, firmware blobs, compiled binaries, and patches
+*.img
+*.img.sha256
+*.erofs
+*.efi
+*.EFI
+*.so
+*.so.sha256
+*.ko
+*.ko.xz
+*.ko.zst
+*.bin
+*.ucode
+*.pnvm
+*.ri
+*.tplg
+*.apex
+*.apk
+*.zip
+*.tar.gz
+*.tgz
+*.cpio
+*.cpio.gz
+*.qcow2
+
+# Python / OS / IDE artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.DS_Store
+._*
+*.swp
+*.swo
+*~
+.vscode/
+.idea/

@@ -4,11 +4,14 @@
 #   -march=tremont -mno-avx -mno-avx2 -mno-bmi -mno-bmi2 -mno-fma -mno-f16c
 # Eliminates ~143,000 VEX/AVX2/BMI instructions from Google's Panther Lake vulkan.intel.so!
 set -eu
-export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
+[ -d /Applications/Docker.app/Contents/Resources/bin ] && PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
+export PATH
 
-GBOS_HOST=${GBOS_X86_DIR:-$REPO_ROOT/../gbos-x86}
-TREMONT_ROOT=${REPO_ROOT}
-OUT=${1:-$TREMONT_ROOT/out/anv}
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+REPO_ROOT=${REPO_ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}
+GBOS_HOST=${GBOS_X86_DIR:-"$REPO_ROOT/../gbos-x86"}
+TREMONT_ROOT="$REPO_ROOT"
+OUT=${1:-"$TREMONT_ROOT/out/anv"}
 mkdir -p "$OUT"
 
 docker build --platform linux/amd64 -q -t gbos-radvbuild - <<'DOCKERFILE' >/dev/null

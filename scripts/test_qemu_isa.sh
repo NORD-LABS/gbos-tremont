@@ -3,9 +3,11 @@
 # restrictions (NO AVX, NO AVX2, NO BMI1, NO BMI2, NO FMA, NO F16C, NO AVX-VNNI, NO AVX-IFMA)
 # running our static test_tremont_isa suite as PID 1 (/init).
 set -eu
-export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
+[ -d /Applications/Docker.app/Contents/Resources/bin ] && PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
+export PATH
 
-TREMONT_ROOT=${REPO_ROOT}
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+TREMONT_ROOT=${REPO_ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}
 KOUT=$TREMONT_ROOT/out/kernel
 LOG=$TREMONT_ROOT/out/qemu_isa_test.log
 

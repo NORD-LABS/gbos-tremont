@@ -3,10 +3,14 @@
 # targeting Intel Jasper Lake (-march=tremont): native SSE4.2, AES-NI, PCLMULQDQ, SHA-NI, SSE-GFNI,
 # ZERO AVX / AVX2 / VEX / BMI instructions!
 set -eu
-OUT=${1:-${REPO_ROOT}/out/boringssl}
+[ -d /Applications/Docker.app/Contents/Resources/bin ] && PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
+export PATH
+
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+REPO_ROOT=${REPO_ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}
+OUT=${1:-"$REPO_ROOT/out/boringssl"}
 mkdir -p "$OUT"
 BORINGSSL_COMMIT=${BORINGSSL_COMMIT:-e2da59b2d9e85f20a87d4b9116bc4a3de3525603}
-export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
 
 docker build --platform linux/amd64 -q -t gbos-sslbuild - <<'DOCKERFILE' >/dev/null
 FROM --platform=linux/amd64 debian:trixie-slim

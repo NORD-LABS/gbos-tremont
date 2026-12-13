@@ -1,0 +1,31 @@
+# gbOS-Tremont Linux 6.18.21 Kernel Configuration Fragment
+# Target: Intel Jasper Lake (Celeron N4500 / N5100, Tremont microarchitecture, 4 GB RAM)
+# Reference Device: Acer Chromebook Spin 511 R753T-C7NK (dedede / magolor)
+# Applied on top of AOSP android17-6.18 base config + gbos-x86 generic laptop config.
+
+CONFIG_LOCALVERSION="-gbos-tremont"
+
+# Safety: prevent Android/UEFI from writing crash records to Chromebook SPI/NVRAM
+# CONFIG_EFI_VARS_PSTORE is not set
+
+# Jasper Lake platform & Intel Gen 11 i915 graphics
+CONFIG_PINCTRL_JASPERLAKE=y
+CONFIG_DRM_I915=m
+CONFIG_SND_SOC_SOF_JASPERLAKE=m
+
+# 4 GB RAM compressed swap (3 GiB lz4 zram configured in gbos.cfg)
+CONFIG_ZRAM=y
+CONFIG_ZRAM_BACKEND_LZ4=y
+CONFIG_ZRAM_BACKEND_ZSTD=y
+CONFIG_CRYPTO_LZ4=y
+CONFIG_CRYPTO_ZSTD=y
+
+# Console & QEMU validation support
+CONFIG_DRM_VIRTIO_GPU=m
+CONFIG_SERIAL_8250_CONSOLE=y
+CONFIG_FRAMEBUFFER_CONSOLE=y
+CONFIG_DRM_FBDEV_EMULATION=y
+
+# Built-in UEFI EFI-stub command line suffix appended by build_tremont_kernel.sh:
+#   efi_pstore.pstore_disable=1
+#   module_blacklist=spi_intel,spi_intel_pci,tpm,tpm_tis,tpm_tis_core,tpm_tis_spi,tpm_tis_i2c_cr50,tpm_crb,cros_ec_debugfs,mtd,spi_nor,spidev
