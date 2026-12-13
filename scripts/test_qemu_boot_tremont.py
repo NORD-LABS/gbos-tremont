@@ -91,7 +91,7 @@ def main():
         "-no-reboot",
     ]
     if args.uefi:
-        qcmd += ["-bios", "/usr/share/OVMF/OVMF_CODE_4M.fd"]
+        qcmd += ["-bios", "/usr/share/ovmf/OVMF.fd"]
         print(f"=== Booting QEMU OVMF UEFI (Tremont strict CPU, {args.mem} MB RAM, USB storage) ===", flush=True)
     else:
         qcmd += [
