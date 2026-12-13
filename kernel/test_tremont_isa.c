@@ -8,10 +8,14 @@
  * unintended AVX instructions outside the explicit test probes.
  */
 #define _GNU_SOURCE
+#include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mount.h>
+#include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <sys/reboot.h>
@@ -77,10 +81,10 @@ static void test_avx_ymm_state(void) {
 static void test_lapis_init_gfni(void) {
     uint8_t src[32], shuf[32], out[32];
     uint32_t mat_dw = 0x80402010U;
-    /* Set ymm3 = identity 8x8 bit matrix in every qword (0x8040201008040201ULL) */
+    /* Set ymm3 = identity 8x8 bit matrix in every qword (Intel SDM: byte 0 = out bit 7, byte 7 = out bit 0) */
     uint64_t id_mat[4] = {
-        0x8040201008040201ULL, 0x8040201008040201ULL,
-        0x8040201008040201ULL, 0x8040201008040201ULL
+        0x0102040810204080ULL, 0x0102040810204080ULL,
+        0x0102040810204080ULL, 0x0102040810204080ULL
     };
     for (int i = 0; i < 32; i++) {
         src[i] = (uint8_t)(0x10 + i);
@@ -233,6 +237,16 @@ static void test_fork_sw_ymmh(void) {
 }
 
 int main(void) {
+    mount("devtmpfs", "/dev", "devtmpfs", 0, NULL);
+    mknod("/dev/console", S_IFCHR | 0600, makedev(5, 1));
+    int fd = open("/dev/console", O_RDWR);
+    if (fd >= 0) {
+        dup2(fd, 0);
+        dup2(fd, 1);
+        dup2(fd, 2);
+        if (fd > 2) close(fd);
+    }
+    setvbuf(stdout, NULL, _IONBF, 0);
     printf("=== Tremont Non-AVX Kernel Emulator Test Suite ===\n");
     test_avx_ymm_state();
     test_lapis_init_gfni();
