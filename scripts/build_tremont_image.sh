@@ -104,19 +104,16 @@ with open(base_manifest) as f:
             lines.append(s)
             seen_targets.add(parts[1])
 
-# 2. Curated high-impact non-AVX Android 17 donor set (fast boot-time sha256 + huge VEX elimination!)
+# 2. Curated C-ABI-stable non-AVX Android 17 donor set ONLY
+#    (excludes C++ Android platform libs like libvintf/libbase/libutils/libui/libhidlbase
+#    whose internal class/struct layouts can differ between Android 17 Phone and lapis Desktop!)
 HOT_SYSTEM = {
     "/new/system/bin/bootstrap/linker64",
     "/new/system/lib64/bootstrap/libc.so",
     "/new/system/lib64/bootstrap/libm.so",
     "/new/system/lib64/bootstrap/libdl.so",
     "/new/system/lib64/bootstrap/libdl_android.so",
-    "/new/system/apex/com.android.runtime.apex",
     "/new/system/lib64/libz.so",
-    "/new/system/lib64/libbase.so",
-    "/new/system/lib64/libcutils.so",
-    "/new/system/lib64/libutils.so",
-    "/new/system/lib64/libbinder.so",
     "/new/system/lib64/libsqlite.so",
     "/new/system/lib64/libpng.so",
     "/new/system/lib64/libjpeg.so",
@@ -124,50 +121,24 @@ HOT_SYSTEM = {
     "/new/system/lib64/liblzma.so",
     "/new/system/lib64/liblz4.so",
     "/new/system/lib64/libyuv.so",
-    "/new/system/lib64/libui.so",
-    "/new/system/lib64/libgui.so",
     "/new/system/lib64/libEGL.so",
     "/new/system/lib64/libGLESv2_angle.so",
+    "/new/system/lib64/libvulkan.so",
     "/new/system/lib64/libharfbuzz_ng.so",
     "/new/system/lib64/libft2.so",
     "/new/system/lib64/libpcre2.so",
     "/new/system/lib64/libselinux.so",
     "/new/system/lib64/libzstd.so",
-    "/new/system/lib64/libhidlbase.so",
-    "/new/system/lib64/libvulkan.so",
     "/new/system/lib64/libxml2.so",
-    "/new/system/lib64/libvintf.so",
-    "/new/system/lib64/libperfetto.so",
-    "/new/system/lib64/libaudioprocessing.so",
-    "/new/system/lib64/libaudioflinger_fastpath.so",
-    "/new/system/lib64/libaudiofoundation.so",
-    "/new/system/lib64/libchrome.so",
-    "/new/system/lib64/libFFTEm.so",
-    "/new/system/lib64/libLLVM_android.so",
-    "/new/system/lib64/libblas.so",
-    "/new/system/lib64/libprotobuf-cpp-lite.so",
-    "/new/system/lib64/libprotobuf-cpp-full.so",
-    "/new/system/lib64/libskia.so",
-    "/new/system/lib64/libhwui.so",
-    "/new/system/lib64/libandroid_runtime.so",
 }
 
 HOT_VENDOR = {
     "/new/vendor/lib64/libz.so",
-    "/new/vendor/lib64/libbase.so",
-    "/new/vendor/lib64/libcutils.so",
-    "/new/vendor/lib64/libutils.so",
-    "/new/vendor/lib64/libhidlbase.so",
-    "/new/vendor/lib64/libsqlite.so",
     "/new/vendor/lib64/libpng.so",
-    "/new/vendor/lib64/libjpeg.so",
     "/new/vendor/lib64/libexpat.so",
     "/new/vendor/lib64/liblz4.so",
     "/new/vendor/lib64/libpcre2.so",
-    "/new/vendor/lib64/libui.so",
     "/new/vendor/lib64/libxml2.so",
-    "/new/vendor/lib64/libprotobuf-cpp-lite.so",
-    "/new/vendor/lib64/libprotobuf-cpp-full.so",
 }
 
 added = 0
@@ -175,6 +146,7 @@ for mfile, allow in [
     (os.path.join(donors_dir, "MANIFEST.tremont_cpuid"), None),
     (os.path.join(donors_dir, "MANIFEST.tremont"), HOT_SYSTEM),
     (os.path.join(donors_dir, "MANIFEST.tremont_vnd"), HOT_VENDOR),
+    (os.path.join(donors_dir, "MANIFEST.tremont_tzpatch"), None),
 ]:
     if not os.path.isfile(mfile):
         continue

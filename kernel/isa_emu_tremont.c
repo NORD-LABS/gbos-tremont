@@ -1090,7 +1090,10 @@ static bool load_rm_bytes(struct insn *insn, struct pt_regs *regs, struct xregs_
 			  int mod, int rm, int sz, u8 *out, bool atomic, bool *faulted)
 {
 	if (mod == 3) {
-		vreg_load(xs, rm, sz > 16 ? 32 : 16, out);
+		u8 tmp[32];
+
+		vreg_load(xs, rm, sz > 16 ? 32 : 16, tmp);
+		memcpy(out, tmp, sz);
 		return true;
 	}
 	{
@@ -2523,6 +2526,92 @@ static bool emulate_vex_simd(struct insn *insn, struct pt_regs *regs,
 	return false;
 }
 
+/* ---- Patched TZCNT (0x06) / LZCNT (0x07) #UD trap emulator ---- */
+
+static bool try_patched_cnt(unsigned char *buf, int nbuf, struct pt_regs *regs)
+{
+	unsigned char orig[MAX_INSN_SIZE];
+	struct insn insn;
+	bool is_lz, has_66 = false, wide;
+	int pfx_idx = -1, bits;
+	u8 rex = 0, modrm;
+	int reg, rm;
+	u64 src = 0, res;
+
+	if (nbuf < 4)
+		return false;
+	if (buf[0] == 0x06 || buf[0] == 0x07) {
+		pfx_idx = 0;
+		is_lz = (buf[0] == 0x07);
+	} else if (buf[0] == 0x66 && (buf[1] == 0x06 || buf[1] == 0x07)) {
+		pfx_idx = 1;
+		has_66 = true;
+		is_lz = (buf[1] == 0x07);
+	} else {
+		return false;
+	}
+
+	memcpy(orig, buf, nbuf);
+	orig[pfx_idx] = 0xf3;
+	if (!insn_decode_from_regs(&insn, regs, orig, nbuf))
+		return false;
+	if (insn.opcode.nbytes != 2 || insn.opcode.bytes[0] != 0x0f ||
+	    insn.opcode.bytes[1] != (is_lz ? 0xbd : 0xbc))
+		return false;
+
+	if (insn.rex_prefix.nbytes)
+		rex = insn.rex_prefix.value;
+	wide = !!X86_REX_W(rex);
+	bits = wide ? 64 : (has_66 ? 16 : 32);
+	modrm = insn.modrm.value;
+	reg = X86_MODRM_REG(modrm) + (X86_REX_R(rex) ? 8 : 0);
+	rm = X86_MODRM_RM(modrm) + (X86_REX_B(rex) ? 8 : 0);
+
+	if (X86_MODRM_MOD(modrm) == 3) {
+		src = *gpr_ptr(regs, rm);
+	} else {
+		void __user *ea = insn_get_addr_ref(&insn, regs);
+
+		if (ea == (void __user *)-1L)
+			return false;
+		if (uread(&src, ea, bits / 8, false)) {
+			force_sig_fault(SIGSEGV, SEGV_MAPERR, ea);
+			return true;
+		}
+	}
+	if (bits == 16)
+		src &= 0xffffULL;
+	else if (bits == 32)
+		src = (u32)src;
+
+	if (src == 0) {
+		res = bits;
+	} else if (is_lz) {
+		res = (bits == 64) ? (u64)__builtin_clzll(src) :
+		      (bits == 32) ? (u64)__builtin_clz((u32)src) :
+		                     (u64)(__builtin_clz((u32)src) - 16);
+	} else {
+		res = (bits == 64) ? (u64)__builtin_ctzll(src) :
+		                     (u64)__builtin_ctz((u32)src);
+	}
+
+	if (bits == 16) {
+		unsigned long *dp = gpr_ptr(regs, reg);
+		*dp = (*dp & ~0xffffUL) | (res & 0xffffUL);
+	} else if (bits == 32) {
+		*gpr_ptr(regs, reg) = (u64)(u32)res;
+	} else {
+		*gpr_ptr(regs, reg) = res;
+	}
+	regs->flags &= ~(X86_EFLAGS_CF | X86_EFLAGS_ZF);
+	if (src == 0)
+		regs->flags |= X86_EFLAGS_CF;
+	if (res == 0)
+		regs->flags |= X86_EFLAGS_ZF;
+	regs->ip += insn.length;
+	return true;
+}
+
 /* ---- Entry point from arch/x86/kernel/traps.c handle_invalid_op() ---- */
 
 bool isa_emu_handle_ud(struct pt_regs *regs)
@@ -2538,8 +2627,20 @@ bool isa_emu_handle_ud(struct pt_regs *regs)
 		return false;
 
 	nbuf = insn_fetch_from_user(regs, buf);
-	if (nbuf <= 0 || !insn_decode_from_regs(&insn, regs, buf, nbuf)) {
-		log_unhandled_ud(ip, buf, max(nbuf, 0));
+	if (nbuf <= 0) {
+		log_unhandled_ud(ip, buf, 0);
+		return false;
+	}
+
+	/* Fast path for binary-patched TZCNT (0x06) / LZCNT (0x07) traps */
+	if (try_patched_cnt(buf, nbuf, regs)) {
+		atomic64_inc(&stat_traps);
+		atomic64_inc(&stat_insns);
+		return true;
+	}
+
+	if (!insn_decode_from_regs(&insn, regs, buf, nbuf)) {
+		log_unhandled_ud(ip, buf, nbuf);
 		return false;
 	}
 
@@ -2579,12 +2680,17 @@ bool isa_emu_handle_ud(struct pt_regs *regs)
 			/* Fault the user page(s) in outside fpregs_lock() where sleeping is legal */
 			if ((fc.is_write ? fault_in_writeable(fc.addr, fc.len)
 					 : fault_in_readable(fc.addr, fc.len)) != 0) {
+				pr_warn("isa_emu_tremont: SIGSEGV %s[%d] ip=%#lx ea=%#lx len=%zu wr=%d bytes=%*ph\n",
+					current->comm, task_pid_nr(current), ip, (unsigned long)fc.addr,
+					fc.len, fc.is_write, min(nbuf, 15), buf);
 				force_sig_fault(SIGSEGV, SEGV_MAPERR, fc.addr);
 				return true;
 			}
 		}
 		if (!ok) {
 			/* Still failed after retries: genuine fault */
+			pr_warn("isa_emu_tremont: SIGSEGV_RETRY %s[%d] ip=%#lx bytes=%*ph\n",
+				current->comm, task_pid_nr(current), ip, min(nbuf, 15), buf);
 			force_sig_fault(SIGSEGV, SEGV_MAPERR, (void __user *)ip);
 			return true;
 		}

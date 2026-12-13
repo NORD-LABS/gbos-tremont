@@ -51,6 +51,7 @@ def main():
     ap.add_argument("--mem", type=int, default=4096)
     ap.add_argument("--smp", type=int, default=2)
     ap.add_argument("--timeout", type=int, default=480)
+    ap.add_argument("--cpu", default="Nehalem,+sse4.2,+aes,+pclmulqdq,+sha-ni,+popcnt,+movbe,+rdrand,+rdseed,-avx,-avx2,-bmi1,-bmi2,-fma,-f16c,-gfni,-avx-vnni,-avx-ifma")
     args = ap.parse_args()
 
     os.makedirs(WORK, exist_ok=True)
@@ -68,8 +69,7 @@ def main():
     env = dict(os.environ, PATH="/Applications/Docker.app/Contents/Resources/bin:" + os.environ.get("PATH", ""))
     subprocess.run(["docker", "rm", "-f", CNAME], capture_output=True, env=env)
 
-    # Strict Jasper Lake / Tremont CPU flags (NO AVX/AVX2/BMI1/BMI2/FMA/F16C/AVX-VNNI/AVX-IFMA)
-    cpu_model = "Nehalem,+sse4.2,+aes,+pclmulqdq,+sha-ni,+popcnt,+movbe,+rdrand,+rdseed,-avx,-avx2,-bmi1,-bmi2,-fma,-f16c,-gfni,-avx-vnni,-avx-ifma"
+    cpu_model = args.cpu
     qcmd = [
         "docker", "run", "-d", "--name", CNAME, "--platform", "linux/amd64",
         "-v", f"{WORK}:/q",
