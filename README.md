@@ -6,6 +6,7 @@
 [![License: GPL-2.0-only](https://img.shields.io/badge/License-GPL--2.0--only-blue.svg)](LICENSE)
 [![Target: Intel Jasper Lake / Tremont](https://img.shields.io/badge/target-Intel%20Jasper%20Lake%20(Tremont)-informational.svg)](#hardware-compatibility-matrix)
 [![QEMU Strict-Tremont ISA Tests](https://img.shields.io/badge/QEMU%20ISA%20tests-14%2F14%20PASS-brightgreen.svg)](#the-14-boot-chronicle--technical-breakthroughs)
+[![Made with Gemini](https://img.shields.io/badge/Made%20with-Gemini-4285F4?logo=googlegemini&logoColor=white)](#made-with-gemini)
 
 > [!WARNING]
 > **Experimental Research Project — Read Before Using**
@@ -256,6 +257,29 @@ gbos-tremont/
 ├── SECURITY.md                          # Security model & hardware safety architecture
 └── CHANGELOG.md                         # Release notes & version history
 ```
+
+---
+
+## Made with Gemini
+
+<table>
+  <tr>
+    <td width="84" align="center" valign="middle">
+      <img src="docs/assets/gemini-logo.svg" width="56" height="56" alt="Gemini Logo" />
+    </td>
+    <td>
+      <strong>Engineered autonomously with Google Gemini (via Antigravity)</strong><br/>
+      From initial silicon feasibility analysis through 14 iterative QEMU strict-Tremont debugging boots, the entire <code>gbos-tremont</code> engineering stack was designed, implemented, compiled, debugged, and verified using <strong>Gemini</strong> under human supervision by <strong>NORD LABS</strong>.
+    </td>
+  </tr>
+</table>
+
+Key breakthroughs achieved during the autonomous Gemini engineering session:
+* **Kernel `#UD` Software-YMMH Emulator** (`kernel/isa_emu_tremont.c`): full 256-bit YMM register virtualization, sleepable demand-paging retry outside `fpregs_lock()`, 64-op basic-block run-ahead, and AVX2 VSIB `VPGATHER*`/`VGATHER*` support — **14/14 PASS** on ISA unit tests and **11.5M+ instructions emulated** with **0 unhandled `#UD` opcodes**.
+* **Silicon-Level `tzcnt`/`lzcnt` Discovery & Binary Trap Patcher**: bisected silent `bsf`/`bsr` corruption on non-BMI1/non-ABM Tremont silicon and built a 656-ELF `0x06`/`0x07` trap patcher with **656/656 exact original EROFS `security.selinux` labels**.
+* **End-to-End Reproducible Build & Safety Pipeline**: native `-march=tremont` FIPS BoringSSL & Mesa Intel ANV Vulkan builds, Jasper Lake firmware integration, `R753T-C7NK` SPI/TPM/eMMC safety lockdown, and OVMF UEFI boot verification.
+
+> *Note: "Made with Gemini" credits the AI tooling used to build this open-source project. This repository remains an independent NORD LABS experiment and is not officially affiliated with or endorsed by Google LLC.*
 
 ---
 

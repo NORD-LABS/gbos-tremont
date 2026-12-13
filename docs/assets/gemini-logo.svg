@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Gemini sparkle logo">
+  <defs>
+    <linearGradient id="gemini-grad" x1="8%" y1="12%" x2="92%" y2="88%">
+      <stop offset="0%" stop-color="#1BA1E3"/>
+      <stop offset="48%" stop-color="#5489D6"/>
+      <stop offset="78%" stop-color="#9B72CB"/>
+      <stop offset="100%" stop-color="#D96570"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#gemini-grad)" d="M32 2C32 18.569 45.431 32 62 32C45.431 32 32 45.431 32 62C32 45.431 18.569 32 2 32C18.569 32 32 18.569 32 2Z"/>
+</svg>
