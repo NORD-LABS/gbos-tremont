@@ -25,6 +25,8 @@
 #include <linux/init.h>
 #include <linux/atomic.h>
 #include <linux/mm.h>
+#include <linux/pagemap.h>
+#include <linux/percpu.h>
 #include <linux/fs.h>
 #include <linux/path.h>
 #include <linux/dcache.h>
@@ -173,6 +175,14 @@ static void vreg_zeroall(struct xregs_state *xs)
 
 /* ---- User memory access (atomic-safe for run-ahead / under fpregs_lock) ---- */
 
+struct emu_fault_ctx {
+	void __user *addr;
+	size_t len;
+	bool is_write;
+};
+
+static DEFINE_PER_CPU(struct emu_fault_ctx, emu_last_fault);
+
 static inline int uread(void *dst, const void __user *src, size_t n, bool atomic)
 {
 	unsigned long rem;
@@ -181,6 +191,13 @@ static inline int uread(void *dst, const void __user *src, size_t n, bool atomic
 		pagefault_disable();
 		rem = __copy_from_user_inatomic(dst, src, n);
 		pagefault_enable();
+		if (rem) {
+			struct emu_fault_ctx *fc = this_cpu_ptr(&emu_last_fault);
+
+			fc->addr = (void __user *)src;
+			fc->len = n;
+			fc->is_write = false;
+		}
 	} else {
 		rem = copy_from_user(dst, src, n);
 	}
@@ -195,6 +212,13 @@ static inline int uwrite(void __user *dst, const void *src, size_t n, bool atomi
 		pagefault_disable();
 		rem = __copy_to_user_inatomic(dst, src, n);
 		pagefault_enable();
+		if (rem) {
+			struct emu_fault_ctx *fc = this_cpu_ptr(&emu_last_fault);
+
+			fc->addr = dst;
+			fc->len = n;
+			fc->is_write = true;
+		}
 	} else {
 		rem = copy_to_user(dst, src, n);
 	}
@@ -2526,13 +2550,44 @@ bool isa_emu_handle_ud(struct pt_regs *regs)
 		return true;
 	}
 
-	/* Vector/SIMD path under fpregs_lock() + basic-block VEX/BMI run-ahead */
-	xs = fpu_emu_begin();
-	if (!emulate_vex_simd(&insn, regs, xs, false, &faulted) &&
-	    !try_legacy_simd(&insn, regs, xs, false, &faulted)) {
-		fpu_emu_end();
-		log_unhandled_ud(ip, buf, nbuf);
-		return false;
+	/* Vector/SIMD path under fpregs_lock() with sleepable demand-paging retry outside lock */
+	{
+		int attempt;
+		bool ok = false;
+
+		for (attempt = 0; attempt < 9; attempt++) {
+			struct emu_fault_ctx fc = { NULL, 0, false };
+
+			faulted = false;
+			xs = fpu_emu_begin();
+			this_cpu_write(emu_last_fault.addr, NULL);
+			ok = emulate_vex_simd(&insn, regs, xs, true, &faulted) ||
+			     try_legacy_simd(&insn, regs, xs, true, &faulted);
+			if (ok)
+				break;
+			if (!faulted) {
+				fpu_emu_end();
+				log_unhandled_ud(ip, buf, nbuf);
+				return false;
+			}
+			fc = *this_cpu_ptr(&emu_last_fault);
+			fpu_emu_end();
+			if (!fc.addr) {
+				log_unhandled_ud(ip, buf, nbuf);
+				return false;
+			}
+			/* Fault the user page(s) in outside fpregs_lock() where sleeping is legal */
+			if ((fc.is_write ? fault_in_writeable(fc.addr, fc.len)
+					 : fault_in_readable(fc.addr, fc.len)) != 0) {
+				force_sig_fault(SIGSEGV, SEGV_MAPERR, fc.addr);
+				return true;
+			}
+		}
+		if (!ok) {
+			/* Still failed after retries: genuine fault */
+			force_sig_fault(SIGSEGV, SEGV_MAPERR, (void __user *)ip);
+			return true;
+		}
 	}
 
 	atomic64_inc(&stat_traps);

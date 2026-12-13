@@ -149,6 +149,9 @@ def main():
             if "boot_completed" in seen:
                 print(f"=== FULL BOOT COMPLETED in {elapsed}s! ===", flush=True)
                 break
+            if "end Kernel panic" in combined:
+                print(f"=== KERNEL PANIC DETECTED at {elapsed}s — stopping early to inspect ===", flush=True)
+                break
             if st != "true":
                 print(f"=== QEMU exited at {elapsed}s ===", flush=True)
                 break
