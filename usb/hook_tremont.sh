@@ -43,6 +43,19 @@ EOF
     mount --bind "$G/patched/vulkan.intel.tremont.so" /new/vendor/lib64/hw/vulkan.intel.so \
       && log "tremont-gpu: bound non-AVX Mesa ANV vulkan.intel.tremont.so over /vendor/lib64/hw/vulkan.intel.so"
   fi
+
+  # 4. 4 GB RAM + 16-EU Jasper Lake Gen11 GPU tuning: disable expensive background blur
+  if [ -f /new/vendor/build.prop ]; then
+    grep -v -E '^ro\.surface_flinger\.supports_background_blur=|^persist\.sys\.sf\.disable_blurs=|^ro\.launcher\.blur\.appLaunch=' /new/vendor/build.prop > /tmp/vendor.build.prop.tremont
+    {
+      echo "ro.surface_flinger.supports_background_blur=0"
+      echo "persist.sys.sf.disable_blurs=1"
+      echo "ro.launcher.blur.appLaunch=0"
+    } >> /tmp/vendor.build.prop.tremont
+    chmod 644 /tmp/vendor.build.prop.tremont
+    mount --bind /tmp/vendor.build.prop.tremont /new/vendor/build.prop \
+      && log "tremont-mem: disabled background blur for 4 GB RAM / 16-EU Jasper Lake"
+  fi
 }
 
 gbos_tremont_lockdown

@@ -134,6 +134,10 @@ HOT_SYSTEM = {
     "/new/system/lib64/libselinux.so",
     "/new/system/lib64/libzstd.so",
     "/new/system/lib64/libhidlbase.so",
+    "/new/system/lib64/libvulkan.so",
+    "/new/system/lib64/libxml2.so",
+    "/new/system/lib64/libvintf.so",
+    "/new/system/lib64/libperfetto.so",
     "/new/system/lib64/libaudioprocessing.so",
     "/new/system/lib64/libaudioflinger_fastpath.so",
     "/new/system/lib64/libaudiofoundation.so",
@@ -160,12 +164,15 @@ HOT_VENDOR = {
     "/new/vendor/lib64/libexpat.so",
     "/new/vendor/lib64/liblz4.so",
     "/new/vendor/lib64/libpcre2.so",
+    "/new/vendor/lib64/libui.so",
+    "/new/vendor/lib64/libxml2.so",
     "/new/vendor/lib64/libprotobuf-cpp-lite.so",
     "/new/vendor/lib64/libprotobuf-cpp-full.so",
 }
 
 added = 0
 for mfile, allow in [
+    (os.path.join(donors_dir, "MANIFEST.tremont_cpuid"), None),
     (os.path.join(donors_dir, "MANIFEST.tremont"), HOT_SYSTEM),
     (os.path.join(donors_dir, "MANIFEST.tremont_vnd"), HOT_VENDOR),
 ]:
@@ -177,7 +184,9 @@ for mfile, allow in [
             if not s or s.startswith("#"):
                 continue
             kind, target, want, pfile = s.split()[:4]
-            if target in seen_targets or target not in allow:
+            if allow is not None and (target in seen_targets or target not in allow):
+                continue
+            if allow is None and kind != "apex" and target in seen_targets:
                 continue
             src = os.path.join(donors_dir, "files", pfile.removeprefix("patched/"))
             if not os.path.isfile(src):
@@ -186,7 +195,8 @@ for mfile, allow in [
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy2(src, dst)
             lines.append(f"{kind} {target} {want} {pfile}")
-            seen_targets.add(target)
+            if kind != "apex":
+                seen_targets.add(target)
             added += 1
 
 with open(os.path.join(dst_patched, "MANIFEST"), "w") as f:
