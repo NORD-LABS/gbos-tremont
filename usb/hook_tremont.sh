@@ -40,6 +40,29 @@ EOF
     fi
   fi
 
+  # 2b. Create missing device-mapper linear mappings for system_dlkm_a and vendor_dlkm_a
+  #     (stage0 separate-image mode only dmctl-maps system/vendor/product/system_ext,
+  #     which causes lapis 17068098 vold main.cpp:262 to LOG(FATAL) on system_dlkm_a!)
+  if [ -f "$G/system_dlkm_a.img" ] && [ -f "$G/vendor_dlkm_a.img" ]; then
+    mount --bind /dev /new/dev; mount --bind /proc /new/proc; mount --bind /sys /new/sys
+    _dmi=12
+    for _dmn in system_dlkm_a vendor_dlkm_a; do
+      [ -b "/dev/loop$_dmi" ] || mknod -m 600 "/dev/loop$_dmi" b 7 "$_dmi" 2>/dev/null
+      if losetup -r "/dev/loop$_dmi" "$G/$_dmn.img" 2>/dev/null; then
+        _dmsz=$(cat "/sys/block/loop$_dmi/size" 2>/dev/null)
+        if [ -n "$_dmsz" ]; then
+          LD_LIBRARY_PATH=/system/lib64/bootstrap:/system/lib64 \
+            chroot /new /system/bin/bootstrap/linker64 /system/bin/dmctl \
+            create "$_dmn" -ro linear 0 "$_dmsz" "/dev/loop$_dmi" 0 >/dev/null 2>&1
+          log "tremont-dmctl: created $_dmn on loop$_dmi ($_dmsz sectors) rc=$?"
+        fi
+      fi
+      _dmi=$((_dmi + 1))
+    done
+    umount /new/sys; umount /new/proc; umount /new/dev
+    mdev -s
+  fi
+
   # 3. Bind Tremont-compiled Mesa ANV vulkan.intel.so when running on Intel Gen 11 i915
   #    (eliminates ~143,000 VEX/AVX2/BMI traps from Google's Panther Lake vulkan.intel.so!)
   if [ "${GPU_SW:-0}" != 1 ] && [ -f "$G/patched/vulkan.intel.tremont.so" ] && [ -f /new/vendor/lib64/hw/vulkan.intel.so ]; then
@@ -106,13 +129,27 @@ EOF
     fi
   fi
 
-  # 6. When DEBUG_LOGS=1, mirror vold stderr/stdout to kmsg so any early-fs abort is visible
+  # 6. When DEBUG_LOGS=1, mirror vold stderr and Android E/F/crash logcat to kmsg
+  #    so any early-fs abort (before gbos_logcat starts in post-fs-data) is captured!
   if [ "${DEBUG_LOGS:-0}" = 1 ] && [ -f /new/system/etc/init/vold.rc ]; then
     cp /new/system/etc/init/vold.rc /tmp/vold.rc.tremont
-    echo "    stdio_to_kmsg" >> /tmp/vold.rc.tremont
+    cat >> /tmp/vold.rc.tremont <<'EOF'
+    stdio_to_kmsg
+
+service tremont_logcat /postinstall/busybox sh -c "while true; do /system/bin/logcat -b crash -b system -b main -d -v tag *:W > /dev/kmsg 2>&1; /system/bin/logcat -b crash -b system -b main -c 2>/dev/null; /postinstall/busybox sleep 1; done"
+    class core
+    user root
+    group root log
+    seclabel u:r:shell:s0
+    disabled
+EOF
     chmod 644 /tmp/vold.rc.tremont
     mount --bind /tmp/vold.rc.tremont /new/system/etc/init/vold.rc \
-      && log "tremont-debug: enabled stdio_to_kmsg on vold.rc"
+      && log "tremont-debug: enabled stdio_to_kmsg + tremont_logcat on vold.rc"
+    if [ -f /new/system/etc/init/hw/init.rc ] && grep -q '^    start vold$' /new/system/etc/init/hw/init.rc; then
+      sed -i 's#^    start vold$#    start tremont_logcat\n    start vold#' /new/system/etc/init/hw/init.rc \
+        && log "tremont-debug: injected start tremont_logcat before start vold"
+    fi
   fi
 }
 
