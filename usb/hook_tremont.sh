@@ -129,28 +129,8 @@ EOF
     fi
   fi
 
-  # 6. When DEBUG_LOGS=1, mirror vold stderr and Android E/F/crash logcat to kmsg
-  #    so any early-fs abort (before gbos_logcat starts in post-fs-data) is captured!
-  if [ "${DEBUG_LOGS:-0}" = 1 ] && [ -f /new/system/etc/init/vold.rc ]; then
-    cp /new/system/etc/init/vold.rc /tmp/vold.rc.tremont
-    cat >> /tmp/vold.rc.tremont <<'EOF'
-    stdio_to_kmsg
-
-service tremont_logcat /postinstall/busybox sh -c "while true; do /system/bin/logcat -b crash -b system -b main -d -v tag *:W > /dev/kmsg 2>&1; /system/bin/logcat -b crash -b system -b main -c 2>/dev/null; /postinstall/busybox sleep 1; done"
-    class core
-    user root
-    group root log
-    seclabel u:r:shell:s0
-    disabled
-EOF
-    chmod 644 /tmp/vold.rc.tremont
-    mount --bind /tmp/vold.rc.tremont /new/system/etc/init/vold.rc \
-      && log "tremont-debug: enabled stdio_to_kmsg + tremont_logcat on vold.rc"
-    if [ -f /new/system/etc/init/hw/init.rc ] && grep -q '^    start vold$' /new/system/etc/init/hw/init.rc; then
-      sed -i 's#^    start vold$#    start tremont_logcat\n    start vold#' /new/system/etc/init/hw/init.rc \
-        && log "tremont-debug: injected start tremont_logcat before start vold"
-    fi
-  fi
+  # 6. Mirror vold stderr/stdout to kmsg only when explicitly needed (disabled by default
+  #    now that system_dlkm_a/vendor_dlkm_a dmctl mappings are created above).
 }
 
 gbos_tremont_lockdown

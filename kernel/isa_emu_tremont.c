@@ -277,7 +277,7 @@ static void log_unhandled_ud(unsigned long ip, const u8 *buf, int nbuf)
 		}
 		mmap_read_unlock(current->mm);
 	}
-	pr_warn("isa_emu_tremont: UNHANDLED #UD %s[%d] @ %s+0x%lx ip=%#lx bytes=%*ph\n",
+	pr_emerg("isa_emu_tremont: UNHANDLED #UD %s[%d] @ %s+0x%lx ip=%#lx bytes=%*ph\n",
 		current->comm, task_pid_nr(current), pathbuf, off, ip,
 		min(nbuf, 15), buf);
 }
@@ -2146,6 +2146,71 @@ static bool emulate_vex_simd(struct insn *insn, struct pt_regs *regs,
 			return true;
 		}
 
+		/* AVX2 Gather (VSIB): vpgatherdd/dq (90), vpgatherqd/qq (91), vgatherdps/dpd (92), vgatherqps/qpd (93) */
+		if (pp == 1 && opc >= 0x90 && opc <= 0x93) {
+			bool idx64 = (opc == 0x91 || opc == 0x93);
+			bool data64 = !!w;
+			int esz = data64 ? 8 : 4;
+			int count = (!idx64 && !data64) ? (len / 4) : ((len == 32) ? 4 : 2);
+			int dst_len = (idx64 && !data64) ? 16 : len;
+			int idx_len = (!idx64 && data64) ? 16 : len;
+			u8 sib, vdst[32], vidx[32], vmsk[32];
+			int scale, idx_reg, base_rm, base_reg, k;
+			u64 base;
+			s64 disp = 0;
+
+			if (mod == 3 || !insn->sib.nbytes)
+				return false;
+			sib = insn->sib.value;
+			scale = 1 << ((sib >> 6) & 3);
+			idx_reg = ((sib >> 3) & 7) +
+				((insn->vex_prefix.nbytes == 3 && !X86_VEX_X(insn->vex_prefix.bytes[1])) ? 8 : 0);
+			base_rm = sib & 7;
+			base_reg = base_rm +
+				((insn->vex_prefix.nbytes == 3 && !X86_VEX_B(insn->vex_prefix.bytes[1])) ? 8 : 0);
+			base = (mod == 0 && base_rm == 5) ? 0 : *gpr_ptr(regs, base_reg);
+			if (insn->displacement.nbytes == 1)
+				disp = (s64)(s8)insn->displacement.bytes[0];
+			else if (insn->displacement.nbytes == 4)
+				disp = (s64)(s32)insn->displacement.value;
+
+			memset(vdst, 0, sizeof(vdst));
+			memset(vidx, 0, sizeof(vidx));
+			memset(vmsk, 0, sizeof(vmsk));
+			vreg_load(xs, reg, dst_len, vdst);
+			vreg_load(xs, vv, dst_len, vmsk);
+			vreg_load(xs, idx_reg, idx_len, vidx);
+			if (count * esz < 32)
+				memset(vdst + count * esz, 0, 32 - count * esz);
+
+			for (k = 0; k < count; k++) {
+				if (vmsk[k * esz + esz - 1] & 0x80) {
+					s64 iv;
+					void __user *ea;
+
+					if (idx64) {
+						memcpy(&iv, vidx + k * 8, 8);
+					} else {
+						s32 iv32;
+						memcpy(&iv32, vidx + k * 4, 4);
+						iv = iv32;
+					}
+					ea = (void __user *)(unsigned long)(base + (u64)(iv * scale) + (u64)disp);
+					if (uread(vdst + k * esz, ea, esz, atomic)) {
+						if (!atomic)
+							force_sig_fault(SIGSEGV, SEGV_MAPERR, ea);
+						*faulted = true;
+						return !atomic;
+					}
+				}
+			}
+			vreg_store(xs, reg, dst_len, vdst, true);
+			memset(vmsk, 0, sizeof(vmsk));
+			vreg_store(xs, vv, 32, vmsk, true);
+			regs->ip += insn->length;
+			return true;
+		}
+
 		/* FMA3: opcodes 96..9F, A6..AF, B6..BF */
 		if ((opc >= 0x96 && opc <= 0x9f) || (opc >= 0xa6 && opc <= 0xaf) || (opc >= 0xb6 && opc <= 0xbf)) {
 			u8 lo = opc & 0x0f;
@@ -2561,6 +2626,10 @@ static bool try_patched_cnt(unsigned char *buf, int nbuf, struct pt_regs *regs)
 
 	if (insn.rex_prefix.nbytes)
 		rex = insn.rex_prefix.value;
+	for (int pi = 0; pi < insn.prefixes.nbytes; pi++) {
+		if (insn.prefixes.bytes[pi] == 0x66)
+			has_66 = true;
+	}
 	wide = !!X86_REX_W(rex);
 	bits = wide ? 64 : (has_66 ? 16 : 32);
 	modrm = insn.modrm.value;
