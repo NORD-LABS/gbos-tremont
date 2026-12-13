@@ -2,6 +2,9 @@
 # Sourced by hook.sh right before switch_root.
 
 gbos_tremont_lockdown() {
+  # 0. Log unhandled user signals (SIGSEGV/SIGILL) into kmsg when DEBUG_LOGS=1
+  [ "${DEBUG_LOGS:-0}" = 1 ] && [ -w /proc/sys/debug/exception-trace ] && echo 1 > /proc/sys/debug/exception-trace 2>/dev/null || true
+
   # 1. Safety lockdown: mask ALL ChromeOS/UEFI firmware flash & GSC tools so Android
   #    can NEVER touch SPI flash, VPD, firmware, or Cr50/Ti50 on R753T-C7NK!
   mkdir -p /tmp/gbos_noop
@@ -55,6 +58,17 @@ EOF
     chmod 644 /tmp/vendor.build.prop.tremont
     mount --bind /tmp/vendor.build.prop.tremont /new/vendor/build.prop \
       && log "tremont-mem: disabled background blur for 4 GB RAM / 16-EU Jasper Lake"
+  fi
+
+  # 5. Patch /apex/com.android.runtime (bionic/linker64) and APEX libcrypto.so IMMEDIATELY
+  #    after apexd-bootstrap and BEFORE perform_apex_config (linkerconfig), using static
+  #    /postinstall/busybox so no process ever runs Panther Lake LZCNT BionicAllocator!
+  if [ -f "$G/apex_patch_early.sh" ] && [ -f /new/system/etc/init/hw/init.rc ]; then
+    if grep -q '^    exec_start apexd-bootstrap$' /new/system/etc/init/hw/init.rc && \
+       ! grep -q 'apex_patch_early.sh' /new/system/etc/init/hw/init.rc; then
+      sed -i 's#^    exec_start apexd-bootstrap$#&\n    exec u:r:shell:s0 root root -- /postinstall/busybox sh /postinstall/gbos/apex_patch_early.sh#' /new/system/etc/init/hw/init.rc \
+        && log "tremont-apex: injected early busybox apex_patch_early.sh right after apexd-bootstrap"
+    fi
   fi
 }
 

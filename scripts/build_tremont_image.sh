@@ -179,6 +179,8 @@ PYEOF
 echo "=== 5. Installing R753T-C7NK hook.sh + hook_tremont.sh + gbos.cfg ==="
 cp "$GBOS_HOST/usb/hook.sh" "$G/hook.sh"
 cp "$TREMONT/usb/hook_tremont.sh" "$G/hook_tremont.sh"
+cp "$TREMONT/usb/apex_patch_early.sh" "$G/apex_patch_early.sh"
+chmod +x "$G/apex_patch_early.sh"
 printf '\n# gbOS-Tremont Jasper Lake R753T-C7NK safety lockdown & ANV GPU hook\n[ -f "$G/hook_tremont.sh" ] && . "$G/hook_tremont.sh"\n' >> "$G/hook.sh"
 cp "$TREMONT/usb/gbos.cfg.tremont" "$G/gbos.cfg"
 
