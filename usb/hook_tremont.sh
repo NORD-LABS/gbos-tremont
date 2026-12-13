@@ -47,6 +47,33 @@ EOF
       && log "tremont-gpu: bound non-AVX Mesa ANV vulkan.intel.tremont.so over /vendor/lib64/hw/vulkan.intel.so"
   fi
 
+  # 3b. Mount SELinux-labeled tzpatch.erofs (431 lapis ELFs with tzcnt->0x06 / lzcnt->0x07
+  #     #UD traps and exact native lapis SELinux file_contexts!) and bind-mount every
+  #     patched executable/library not already overridden by a non-AVX donor or safety mask.
+  if [ -f "$G/patched/tzpatch.erofs" ] && [ -f "$G/patched/tzpatch.list" ]; then
+    mkdir -p /tmp/tzpatch
+    if losetup -r /dev/loop15 "$G/patched/tzpatch.erofs" 2>/dev/null && \
+       mount -t erofs -o ro /dev/loop15 /tmp/tzpatch 2>/dev/null; then
+      _tz_ok=0; _tz_skip=0
+      # Snapshot existing mounts once so we don't grep /proc/mounts 431 times
+      awk '{print $2}' /proc/mounts > /tmp/tz_mounted.txt
+      while read -r _p; do
+        [ -n "$_p" ] || continue
+        if grep -qxF "/new$_p" /tmp/tz_mounted.txt; then
+          _tz_skip=$((_tz_skip + 1))
+          continue
+        fi
+        if [ -f "/tmp/tzpatch$_p" ] && [ -f "/new$_p" ]; then
+          mount --bind "/tmp/tzpatch$_p" "/new$_p" 2>/dev/null && _tz_ok=$((_tz_ok + 1))
+        fi
+      done < "$G/patched/tzpatch.list"
+      rm -f /tmp/tz_mounted.txt
+      log "tremont-tzpatch: mounted tzpatch.erofs on loop15, bound $_tz_ok SELinux-labeled ELFs (skipped $_tz_skip already-bound)"
+    else
+      log "tremont-tzpatch: FAILED to mount tzpatch.erofs on loop15"
+    fi
+  fi
+
   # 4. 4 GB RAM + 16-EU Jasper Lake Gen11 GPU tuning: disable expensive background blur
   if [ -f /new/vendor/build.prop ]; then
     grep -v -E '^ro\.surface_flinger\.supports_background_blur=|^persist\.sys\.sf\.disable_blurs=|^ro\.launcher\.blur\.appLaunch=' /new/vendor/build.prop > /tmp/vendor.build.prop.tremont

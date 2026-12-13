@@ -78,6 +78,11 @@ if [ -f "$TREMONT/out/anv/vulkan.intel.tremont.so" ]; then
   cp "$TREMONT/out/anv/vulkan.intel.tremont.so" "$G/patched/vulkan.intel.tremont.so"
   echo "  Included Tremont Mesa ANV vulkan.intel.tremont.so"
 fi
+if [ -f "$TREMONT/out/tzpatch/tzpatch.erofs" ] && [ -f "$TREMONT/out/tzpatch/tzpatch.list" ]; then
+  cp "$TREMONT/out/tzpatch/tzpatch.erofs" "$G/patched/tzpatch.erofs"
+  cp "$TREMONT/out/tzpatch/tzpatch.list" "$G/patched/tzpatch.list"
+  echo "  Included SELinux-labeled tzpatch.erofs ($(wc -l < "$G/patched/tzpatch.list" | tr -d ' ') ELFs)"
+fi
 
 echo "=== 4. Building curated Tremont patched/MANIFEST ==="
 python3 - "$GBOS_HOST/usb/patched/MANIFEST" "$WORK/out/donors" "$G/patched" <<'PYEOF'
@@ -146,7 +151,6 @@ for mfile, allow in [
     (os.path.join(donors_dir, "MANIFEST.tremont_cpuid"), None),
     (os.path.join(donors_dir, "MANIFEST.tremont"), HOT_SYSTEM),
     (os.path.join(donors_dir, "MANIFEST.tremont_vnd"), HOT_VENDOR),
-    (os.path.join(donors_dir, "MANIFEST.tremont_tzpatch"), None),
 ]:
     if not os.path.isfile(mfile):
         continue
