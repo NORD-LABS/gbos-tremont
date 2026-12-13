@@ -45,11 +45,48 @@ def count_bad_isa(path):
         return -1
     return sum(1 for line in r.stdout.splitlines() if BAD_ISA_RE.match(line))
 
-def extract_emu_system():
-    if os.path.exists(os.path.join(EMU_SYS, "system/lib64/libz.so")):
+def debugfs_list_files(img, dir_path):
+    r = subprocess.run(["debugfs", "-R", f"ls -p {dir_path}", img],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        return []
+    files = []
+    for line in r.stdout.splitlines():
+        parts = line.split("/")
+        # Format: /ino/mode/uid/gid/name/size/
+        if len(parts) >= 6:
+            mode_oct = parts[2]
+            name = parts[5]
+            if not name or name in (".", ".."):
+                continue
+            # Regular file mode starts with 100 (e.g. 100644, 100755)
+            if mode_oct.startswith("100"):
+                files.append(name)
+    return files
+
+def debugfs_dump_batch(img, pairs):
+    """Dump a list of (img_path, host_path) pairs in a single debugfs invocation."""
+    if not pairs:
         return
+    cmds = []
+    for ip, hp in pairs:
+        os.makedirs(os.path.dirname(hp), exist_ok=True)
+        cmds.append(f"dump {ip} {hp}")
+    with tempfile.NamedTemporaryFile("w", suffix=".dfs", delete=False) as tf:
+        tf.write("\n".join(cmds) + "\n")
+        cmd_file = tf.name
+    try:
+        subprocess.run(["debugfs", "-f", cmd_file, img],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    finally:
+        os.unlink(cmd_file)
+
+def extract_emu_system():
+    if os.path.exists(os.path.join(EMU_SYS, "system/lib64/libz.so")) and \
+       os.path.getsize(os.path.join(EMU_SYS, "system/lib64/libz.so")) > 0:
+        return
+    shutil.rmtree(EMU_SYS, ignore_errors=True)
     os.makedirs(EMU_SYS, exist_ok=True)
-    # Check erofs vs ext4
     with open(EMU_SYS_IMG, "rb") as f:
         f.seek(1024); erofs_m = f.read(4)
         f.seek(1080); ext4_m = f.read(2)
@@ -57,15 +94,20 @@ def extract_emu_system():
         subprocess.run(["fsck.erofs", f"--extract={EMU_SYS}", "--overwrite", EMU_SYS_IMG],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     elif ext4_m == b"\x53\xef":
-        # Extract key directories via debugfs
-        for sub in ["system/lib64", "system/bin/bootstrap", "system/apex"]:
-            dst = os.path.join(EMU_SYS, sub)
-            os.makedirs(dst, exist_ok=True)
-            subprocess.run(["debugfs", "-R", f"rdump /{sub} {os.path.dirname(dst)}", EMU_SYS_IMG],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        os.makedirs(os.path.join(EMU_SYS, "system/bin"), exist_ok=True)
-        subprocess.run(["debugfs", "-R", f"dump /system/bin/init {EMU_SYS}/system/bin/init", EMU_SYS_IMG],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        pairs = []
+        # Dump matching system/lib64 files (intersection with lapis), bootstrap, apex, init
+        l_lib64 = set(os.listdir(os.path.join(LAPIS_SYS, "system/lib64"))) if os.path.isdir(os.path.join(LAPIS_SYS, "system/lib64")) else set()
+        for fn in debugfs_list_files(EMU_SYS_IMG, "/system/lib64"):
+            if fn in l_lib64:
+                pairs.append((f"/system/lib64/{fn}", os.path.join(EMU_SYS, "system/lib64", fn)))
+        for sub in ["/system/lib64/bootstrap", "/system/bin/bootstrap"]:
+            for fn in debugfs_list_files(EMU_SYS_IMG, sub):
+                pairs.append((f"{sub}/{fn}", os.path.join(EMU_SYS, sub.lstrip("/"), fn)))
+        for apx in ["com.android.runtime.apex"]:
+            pairs.append((f"/system/apex/{apx}", os.path.join(EMU_SYS, "system/apex", apx)))
+        pairs.append(("/system/bin/init", os.path.join(EMU_SYS, "system/bin/init")))
+        print(f"Dumping {len(pairs)} files from Android 17 emulator system.img via debugfs...")
+        debugfs_dump_batch(EMU_SYS_IMG, pairs)
     else:
         raise RuntimeError(f"Unknown filesystem in {EMU_SYS_IMG}")
 

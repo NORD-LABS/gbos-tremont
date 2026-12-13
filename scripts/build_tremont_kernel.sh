@@ -16,7 +16,7 @@ VOL=gbos-ksrc
 CLANG_DIR=/build/inputs/clang-r584948b
 
 # Ensure busybox exists for stage0 initramfs
-if [ ! -x "$GBOS_HOST/build/busybox" ]; then
+if [ ! -x "$GBOS_HOST/kernel/out/busybox" ]; then
   sh "$GBOS_HOST/tools/fetch_busybox.sh"
 fi
 
@@ -99,7 +99,7 @@ HOST=/gbos_host sh -c '
   OUTCPIO=/build/out-tremont/gbos_stage0.cpio
   WORK=/tmp/stage0_tremont
   rm -rf \$WORK; mkdir -p \$WORK/bin \$WORK/sbin \$WORK/proc \$WORK/sys \$WORK/dev \$WORK/new \$WORK/gbos
-  cp /gbos_host/build/busybox \$WORK/bin/busybox
+  cp /gbos_host/kernel/out/busybox \$WORK/bin/busybox
   chmod +x \$WORK/bin/busybox
   cp /gbos_host/usb/stage0_init.sh \$WORK/init
   chmod +x \$WORK/init

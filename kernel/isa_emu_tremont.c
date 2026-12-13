@@ -277,15 +277,15 @@ static void sse_##name(u8 *d, const u8 *a, const u8 *b, struct xregs_state *xs) 
 { \
 	u32 mx = sse_load_mxcsr(xs), mx_out; \
 	asm volatile( \
-		"ldmxcsr %1\n\t" \
-		"movdqu %2, %%xmm0\n\t" \
-		"movdqu %3, %%xmm1\n\t" \
+		"ldmxcsr %2\n\t" \
+		"movdqu %3, %%xmm0\n\t" \
+		"movdqu %4, %%xmm1\n\t" \
 		mnem " %%xmm1, %%xmm0\n\t" \
 		"movdqu %%xmm0, %0\n\t" \
-		"stmxcsr %4\n\t" \
-		: "=m"(*(u8 (*)[16])d), "+m"(mx), "+m"(*(const u8 (*)[16])a), \
-		  "+m"(*(const u8 (*)[16])b), "=m"(mx_out) \
-		:: "memory"); \
+		"stmxcsr %1\n\t" \
+		: "=m"(*(u8 (*)[16])d), "=m"(mx_out) \
+		: "m"(mx), "m"(*(const u8 (*)[16])a), "m"(*(const u8 (*)[16])b) \
+		: "memory"); \
 	sse_store_mxcsr(xs, mx_out); \
 }
 
@@ -294,13 +294,14 @@ static void sse_##name(u8 *d, const u8 *b, struct xregs_state *xs) \
 { \
 	u32 mx = sse_load_mxcsr(xs), mx_out; \
 	asm volatile( \
-		"ldmxcsr %1\n\t" \
-		"movdqu %2, %%xmm1\n\t" \
+		"ldmxcsr %2\n\t" \
+		"movdqu %3, %%xmm1\n\t" \
 		mnem " %%xmm1, %%xmm0\n\t" \
 		"movdqu %%xmm0, %0\n\t" \
-		"stmxcsr %3\n\t" \
-		: "=m"(*(u8 (*)[16])d), "+m"(mx), "+m"(*(const u8 (*)[16])b), "=m"(mx_out) \
-		:: "memory"); \
+		"stmxcsr %1\n\t" \
+		: "=m"(*(u8 (*)[16])d), "=m"(mx_out) \
+		: "m"(mx), "m"(*(const u8 (*)[16])b) \
+		: "memory"); \
 	sse_store_mxcsr(xs, mx_out); \
 }
 
@@ -362,26 +363,30 @@ static void sse_comi(const u8 *a, const u8 *b, bool is_sd, bool ordered,
 
 	if (is_sd) {
 		if (ordered)
-			asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tmovdqu %3, %%xmm1\n\t"
-				     "comisd %%xmm1, %%xmm0\n\tpushfq\n\tpopq %0\n\tstmxcsr %4"
-				     : "=r"(f), "+m"(mx), "+m"(*(const u8 (*)[16])a),
-				       "+m"(*(const u8 (*)[16])b), "=m"(mx_out) :: "memory", "cc");
+			asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tmovdqu %4, %%xmm1\n\t"
+				     "comisd %%xmm1, %%xmm0\n\tpushfq\n\tpopq %0\n\tstmxcsr %1"
+				     : "=r"(f), "=m"(mx_out)
+				     : "m"(mx), "m"(*(const u8 (*)[16])a), "m"(*(const u8 (*)[16])b)
+				     : "memory", "cc");
 		else
-			asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tmovdqu %3, %%xmm1\n\t"
-				     "ucomisd %%xmm1, %%xmm0\n\tpushfq\n\tpopq %0\n\tstmxcsr %4"
-				     : "=r"(f), "+m"(mx), "+m"(*(const u8 (*)[16])a),
-				       "+m"(*(const u8 (*)[16])b), "=m"(mx_out) :: "memory", "cc");
+			asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tmovdqu %4, %%xmm1\n\t"
+				     "ucomisd %%xmm1, %%xmm0\n\tpushfq\n\tpopq %0\n\tstmxcsr %1"
+				     : "=r"(f), "=m"(mx_out)
+				     : "m"(mx), "m"(*(const u8 (*)[16])a), "m"(*(const u8 (*)[16])b)
+				     : "memory", "cc");
 	} else {
 		if (ordered)
-			asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tmovdqu %3, %%xmm1\n\t"
-				     "comiss %%xmm1, %%xmm0\n\tpushfq\n\tpopq %0\n\tstmxcsr %4"
-				     : "=r"(f), "+m"(mx), "+m"(*(const u8 (*)[16])a),
-				       "+m"(*(const u8 (*)[16])b), "=m"(mx_out) :: "memory", "cc");
+			asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tmovdqu %4, %%xmm1\n\t"
+				     "comiss %%xmm1, %%xmm0\n\tpushfq\n\tpopq %0\n\tstmxcsr %1"
+				     : "=r"(f), "=m"(mx_out)
+				     : "m"(mx), "m"(*(const u8 (*)[16])a), "m"(*(const u8 (*)[16])b)
+				     : "memory", "cc");
 		else
-			asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tmovdqu %3, %%xmm1\n\t"
-				     "ucomiss %%xmm1, %%xmm0\n\tpushfq\n\tpopq %0\n\tstmxcsr %4"
-				     : "=r"(f), "+m"(mx), "+m"(*(const u8 (*)[16])a),
-				       "+m"(*(const u8 (*)[16])b), "=m"(mx_out) :: "memory", "cc");
+			asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tmovdqu %4, %%xmm1\n\t"
+				     "ucomiss %%xmm1, %%xmm0\n\tpushfq\n\tpopq %0\n\tstmxcsr %1"
+				     : "=r"(f), "=m"(mx_out)
+				     : "m"(mx), "m"(*(const u8 (*)[16])a), "m"(*(const u8 (*)[16])b)
+				     : "memory", "cc");
 	}
 	sse_store_mxcsr(xs, mx_out);
 	*rflags = (*rflags & ~(X86_EFLAGS_ZF | X86_EFLAGS_PF | X86_EFLAGS_CF |
@@ -450,23 +455,29 @@ static void sse_round_lane(u8 *d, const u8 *a, const u8 *b, u8 imm,
 #define DO_ROUND_CASE(N) \
 	case N: \
 		if (is_sd && scalar) \
-			asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tmovdqu %3, %%xmm1\n\t" \
-				     "roundsd $" #N ", %%xmm1, %%xmm0\n\tmovdqu %%xmm0, %0\n\tstmxcsr %4" \
-				     : "=m"(*(u8 (*)[16])d), "+m"(mx), "+m"(*(const u8 (*)[16])a), \
-				       "+m"(*(const u8 (*)[16])b), "=m"(mx_out) :: "memory"); \
+			asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tmovdqu %4, %%xmm1\n\t" \
+				     "roundsd $" #N ", %%xmm1, %%xmm0\n\tmovdqu %%xmm0, %0\n\tstmxcsr %1" \
+				     : "=m"(*(u8 (*)[16])d), "=m"(mx_out) \
+				     : "m"(mx), "m"(*(const u8 (*)[16])a), "m"(*(const u8 (*)[16])b) \
+				     : "memory"); \
 		else if (!is_sd && scalar) \
-			asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tmovdqu %3, %%xmm1\n\t" \
-				     "roundss $" #N ", %%xmm1, %%xmm0\n\tmovdqu %%xmm0, %0\n\tstmxcsr %4" \
-				     : "=m"(*(u8 (*)[16])d), "+m"(mx), "+m"(*(const u8 (*)[16])a), \
-				       "+m"(*(const u8 (*)[16])b), "=m"(mx_out) :: "memory"); \
+			asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tmovdqu %4, %%xmm1\n\t" \
+				     "roundss $" #N ", %%xmm1, %%xmm0\n\tmovdqu %%xmm0, %0\n\tstmxcsr %1" \
+				     : "=m"(*(u8 (*)[16])d), "=m"(mx_out) \
+				     : "m"(mx), "m"(*(const u8 (*)[16])a), "m"(*(const u8 (*)[16])b) \
+				     : "memory"); \
 		else if (is_sd) \
-			asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm1\n\t" \
-				     "roundpd $" #N ", %%xmm1, %%xmm0\n\tmovdqu %%xmm0, %0\n\tstmxcsr %3" \
-				     : "=m"(*(u8 (*)[16])d), "+m"(mx), "+m"(*(const u8 (*)[16])b), "=m"(mx_out) :: "memory"); \
+			asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm1\n\t" \
+				     "roundpd $" #N ", %%xmm1, %%xmm0\n\tmovdqu %%xmm0, %0\n\tstmxcsr %1" \
+				     : "=m"(*(u8 (*)[16])d), "=m"(mx_out) \
+				     : "m"(mx), "m"(*(const u8 (*)[16])b) \
+				     : "memory"); \
 		else \
-			asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm1\n\t" \
-				     "roundps $" #N ", %%xmm1, %%xmm0\n\tmovdqu %%xmm0, %0\n\tstmxcsr %3" \
-				     : "=m"(*(u8 (*)[16])d), "+m"(mx), "+m"(*(const u8 (*)[16])b), "=m"(mx_out) :: "memory"); \
+			asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm1\n\t" \
+				     "roundps $" #N ", %%xmm1, %%xmm0\n\tmovdqu %%xmm0, %0\n\tstmxcsr %1" \
+				     : "=m"(*(u8 (*)[16])d), "=m"(mx_out) \
+				     : "m"(mx), "m"(*(const u8 (*)[16])b) \
+				     : "memory"); \
 		break
 
 	switch (mode) {
@@ -484,17 +495,21 @@ static void sse_cvtsi2fp(u8 *d, const u8 *a, u64 val, bool is_sd, bool w64, stru
 	u32 mx = sse_load_mxcsr(xs), mx_out;
 
 	if (is_sd && w64)
-		asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tcvtsi2sdq %3, %%xmm0\n\tmovdqu %%xmm0, %0\n\tstmxcsr %4"
-			     : "=m"(*(u8 (*)[16])d), "+m"(mx), "+m"(*(const u8 (*)[16])a), "r"(val), "=m"(mx_out) :: "memory");
+		asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tcvtsi2sdq %4, %%xmm0\n\tmovdqu %%xmm0, %0\n\tstmxcsr %1"
+			     : "=m"(*(u8 (*)[16])d), "=m"(mx_out)
+			     : "m"(mx), "m"(*(const u8 (*)[16])a), "r"(val) : "memory");
 	else if (is_sd)
-		asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tcvtsi2sdl %k3, %%xmm0\n\tmovdqu %%xmm0, %0\n\tstmxcsr %4"
-			     : "=m"(*(u8 (*)[16])d), "+m"(mx), "+m"(*(const u8 (*)[16])a), "r"(val), "=m"(mx_out) :: "memory");
+		asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tcvtsi2sdl %k4, %%xmm0\n\tmovdqu %%xmm0, %0\n\tstmxcsr %1"
+			     : "=m"(*(u8 (*)[16])d), "=m"(mx_out)
+			     : "m"(mx), "m"(*(const u8 (*)[16])a), "r"(val) : "memory");
 	else if (w64)
-		asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tcvtsi2ssq %3, %%xmm0\n\tmovdqu %%xmm0, %0\n\tstmxcsr %4"
-			     : "=m"(*(u8 (*)[16])d), "+m"(mx), "+m"(*(const u8 (*)[16])a), "r"(val), "=m"(mx_out) :: "memory");
+		asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tcvtsi2ssq %4, %%xmm0\n\tmovdqu %%xmm0, %0\n\tstmxcsr %1"
+			     : "=m"(*(u8 (*)[16])d), "=m"(mx_out)
+			     : "m"(mx), "m"(*(const u8 (*)[16])a), "r"(val) : "memory");
 	else
-		asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tcvtsi2ssl %k3, %%xmm0\n\tmovdqu %%xmm0, %0\n\tstmxcsr %4"
-			     : "=m"(*(u8 (*)[16])d), "+m"(mx), "+m"(*(const u8 (*)[16])a), "r"(val), "=m"(mx_out) :: "memory");
+		asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tcvtsi2ssl %k4, %%xmm0\n\tmovdqu %%xmm0, %0\n\tstmxcsr %1"
+			     : "=m"(*(u8 (*)[16])d), "=m"(mx_out)
+			     : "m"(mx), "m"(*(const u8 (*)[16])a), "r"(val) : "memory");
 	sse_store_mxcsr(xs, mx_out);
 }
 
@@ -504,29 +519,37 @@ static u64 sse_cvtfp2si(const u8 *b, bool is_sd, bool trunc, bool w64, struct xr
 	u64 out = 0;
 
 	if (is_sd && trunc && w64)
-		asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tcvttsd2siq %%xmm0, %0\n\tstmxcsr %3"
-			     : "=r"(out), "+m"(mx), "+m"(*(const u8 (*)[16])b), "=m"(mx_out) :: "memory");
+		asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tcvttsd2siq %%xmm0, %0\n\tstmxcsr %1"
+			     : "=r"(out), "=m"(mx_out)
+			     : "m"(mx), "m"(*(const u8 (*)[16])b) : "memory");
 	else if (is_sd && trunc)
-		asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tcvttsd2sil %%xmm0, %k0\n\tstmxcsr %3"
-			     : "=r"(out), "+m"(mx), "+m"(*(const u8 (*)[16])b), "=m"(mx_out) :: "memory");
+		asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tcvttsd2sil %%xmm0, %k0\n\tstmxcsr %1"
+			     : "=r"(out), "=m"(mx_out)
+			     : "m"(mx), "m"(*(const u8 (*)[16])b) : "memory");
 	else if (is_sd && w64)
-		asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tcvtsd2siq %%xmm0, %0\n\tstmxcsr %3"
-			     : "=r"(out), "+m"(mx), "+m"(*(const u8 (*)[16])b), "=m"(mx_out) :: "memory");
+		asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tcvtsd2siq %%xmm0, %0\n\tstmxcsr %1"
+			     : "=r"(out), "=m"(mx_out)
+			     : "m"(mx), "m"(*(const u8 (*)[16])b) : "memory");
 	else if (is_sd)
-		asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tcvtsd2sil %%xmm0, %k0\n\tstmxcsr %3"
-			     : "=r"(out), "+m"(mx), "+m"(*(const u8 (*)[16])b), "=m"(mx_out) :: "memory");
+		asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tcvtsd2sil %%xmm0, %k0\n\tstmxcsr %1"
+			     : "=r"(out), "=m"(mx_out)
+			     : "m"(mx), "m"(*(const u8 (*)[16])b) : "memory");
 	else if (trunc && w64)
-		asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tcvttss2siq %%xmm0, %0\n\tstmxcsr %3"
-			     : "=r"(out), "+m"(mx), "+m"(*(const u8 (*)[16])b), "=m"(mx_out) :: "memory");
+		asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tcvttss2siq %%xmm0, %0\n\tstmxcsr %1"
+			     : "=r"(out), "=m"(mx_out)
+			     : "m"(mx), "m"(*(const u8 (*)[16])b) : "memory");
 	else if (trunc)
-		asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tcvttss2sil %%xmm0, %k0\n\tstmxcsr %3"
-			     : "=r"(out), "+m"(mx), "+m"(*(const u8 (*)[16])b), "=m"(mx_out) :: "memory");
+		asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tcvttss2sil %%xmm0, %k0\n\tstmxcsr %1"
+			     : "=r"(out), "=m"(mx_out)
+			     : "m"(mx), "m"(*(const u8 (*)[16])b) : "memory");
 	else if (w64)
-		asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tcvtss2siq %%xmm0, %0\n\tstmxcsr %3"
-			     : "=r"(out), "+m"(mx), "+m"(*(const u8 (*)[16])b), "=m"(mx_out) :: "memory");
+		asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tcvtss2siq %%xmm0, %0\n\tstmxcsr %1"
+			     : "=r"(out), "=m"(mx_out)
+			     : "m"(mx), "m"(*(const u8 (*)[16])b) : "memory");
 	else
-		asm volatile("ldmxcsr %1\n\tmovdqu %2, %%xmm0\n\tcvtss2sil %%xmm0, %k0\n\tstmxcsr %3"
-			     : "=r"(out), "+m"(mx), "+m"(*(const u8 (*)[16])b), "=m"(mx_out) :: "memory");
+		asm volatile("ldmxcsr %2\n\tmovdqu %3, %%xmm0\n\tcvtss2sil %%xmm0, %k0\n\tstmxcsr %1"
+			     : "=r"(out), "=m"(mx_out)
+			     : "m"(mx), "m"(*(const u8 (*)[16])b) : "memory");
 	sse_store_mxcsr(xs, mx_out);
 	return w64 ? out : (u64)(u32)out;
 }
