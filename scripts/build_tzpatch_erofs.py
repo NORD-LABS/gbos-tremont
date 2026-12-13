@@ -42,8 +42,11 @@ SKIP_BASENAMES = {
 # (skip com.android.virt: 69 MB crosvm/pKVM guest VM bundle, unused on non-pKVM Tremont)
 SKIP_APEX_PKGS = {"com.android.runtime", "com.android.virt"}
 
-# Libraries inside APEXes already replaced by Tremont-compiled / donor libs in MANIFEST
-SKIP_APEX_BASENAMES = {"libcrypto.so"}
+# Libraries/binaries inside APEXes that must NOT be bind-mounted from tzpatch.erofs:
+# - libcrypto.so: already replaced by Tremont-compiled FIPS BoringSSL in MANIFEST
+# - netbpfload: verifies /proc/self/exe st_dev == /apex/com.android.tethering/etc/bpf/*.o st_dev!
+#   (its single lzcnt is only std::sort introsort depth limit, safe on Tremont; libbpf.so stays patched!)
+SKIP_APEX_BASENAMES = {"libcrypto.so", "netbpfload"}
 
 
 def is_elf64(path):

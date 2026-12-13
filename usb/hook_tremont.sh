@@ -129,8 +129,16 @@ EOF
     fi
   fi
 
-  # 6. Mirror vold stderr/stdout to kmsg only when explicitly needed (disabled by default
-  #    now that system_dlkm_a/vendor_dlkm_a dmctl mappings are created above).
+  # 6. When TRUSTY_VM=0 (default on Jasper Lake 4 GB RAM where software KeyMint/Gatekeeper
+  #    are active), prevent trusty_security_protected_vm_launcher from looping crosvm at
+  #    100% CPU during boot!
+  if [ "${TRUSTY_VM:-0}" != 1 ]; then
+    for _trc in /new/system_ext/etc/init/*trusty*vm*launcher*.rc /new/system_ext/etc/init/trusty_security_vm*.rc; do
+      if [ -f "$_trc" ]; then
+        mount --bind /tmp/empty.rc "$_trc" 2>/dev/null && log "tremont-mem: disabled $_trc (TRUSTY_VM=0)"
+      fi
+    done
+  fi
 }
 
 gbos_tremont_lockdown
