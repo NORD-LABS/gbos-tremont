@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # gbos-tremont Jasper Lake (Acer Chromebook Spin 511 R753T-C7NK) safety & performance hook
 # Sourced by hook.sh right before switch_root.
 
