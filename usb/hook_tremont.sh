@@ -47,15 +47,17 @@ EOF
       && log "tremont-gpu: bound non-AVX Mesa ANV vulkan.intel.tremont.so over /vendor/lib64/hw/vulkan.intel.so"
   fi
 
-  # 3b. Mount SELinux-labeled tzpatch.erofs (431 lapis ELFs with tzcnt->0x06 / lzcnt->0x07
-  #     #UD traps and exact native lapis SELinux file_contexts!) and bind-mount every
-  #     patched executable/library not already overridden by a non-AVX donor or safety mask.
+  # 3b. Mount SELinux-labeled tzpatch.erofs (system_a + vendor_a + system_ext_a + all APEX
+  #     ELFs with tzcnt->0x06 / lzcnt->0x07 #UD traps and exact native lapis SELinux labels!)
+  #     onto /new/postinstall/tzpatch so it survives switch_root as /postinstall/tzpatch
+  #     for apex_patch_early.sh, and bind-mount all partition ELFs onto /new/... now.
   if [ -f "$G/patched/tzpatch.erofs" ] && [ -f "$G/patched/tzpatch.list" ]; then
-    mkdir -p /tmp/tzpatch
+    mkdir -p /gbos/tzpatch
+    TZ_MNT=/new/postinstall/tzpatch
+    [ -d "$TZ_MNT" ] || { TZ_MNT=/tmp/tzpatch; mkdir -p "$TZ_MNT"; }
     if losetup -r /dev/loop15 "$G/patched/tzpatch.erofs" 2>/dev/null && \
-       mount -t erofs -o ro /dev/loop15 /tmp/tzpatch 2>/dev/null; then
+       mount -t erofs -o ro /dev/loop15 "$TZ_MNT" 2>/dev/null; then
       _tz_ok=0; _tz_skip=0
-      # Snapshot existing mounts once so we don't grep /proc/mounts 431 times
       awk '{print $2}' /proc/mounts > /tmp/tz_mounted.txt
       while read -r _p; do
         [ -n "$_p" ] || continue
@@ -63,12 +65,12 @@ EOF
           _tz_skip=$((_tz_skip + 1))
           continue
         fi
-        if [ -f "/tmp/tzpatch$_p" ] && [ -f "/new$_p" ]; then
-          mount --bind "/tmp/tzpatch$_p" "/new$_p" 2>/dev/null && _tz_ok=$((_tz_ok + 1))
+        if [ -f "$TZ_MNT$_p" ] && [ -f "/new$_p" ]; then
+          mount --bind "$TZ_MNT$_p" "/new$_p" 2>/dev/null && _tz_ok=$((_tz_ok + 1))
         fi
       done < "$G/patched/tzpatch.list"
       rm -f /tmp/tz_mounted.txt
-      log "tremont-tzpatch: mounted tzpatch.erofs on loop15, bound $_tz_ok SELinux-labeled ELFs (skipped $_tz_skip already-bound)"
+      log "tremont-tzpatch: mounted tzpatch.erofs on loop15 ($TZ_MNT), bound $_tz_ok SELinux-labeled ELFs (skipped $_tz_skip already-bound)"
     else
       log "tremont-tzpatch: FAILED to mount tzpatch.erofs on loop15"
     fi
@@ -87,15 +89,30 @@ EOF
       && log "tremont-mem: disabled background blur for 4 GB RAM / 16-EU Jasper Lake"
   fi
 
-  # 5. Patch /apex/com.android.runtime (bionic/linker64) and APEX libcrypto.so IMMEDIATELY
-  #    after apexd-bootstrap and BEFORE perform_apex_config (linkerconfig), using static
-  #    /postinstall/busybox so no process ever runs Panther Lake LZCNT BionicAllocator!
+  # 5. Patch /apex/* (com.android.runtime bionic/linker64, APEX libcrypto.so, and all
+  #    APEX tzpatch ELFs including com.android.art libart.so/dex2oat64) IMMEDIATELY after
+  #    `exec_start apexd-bootstrap` (BEFORE linkerconfig) AND again right after
+  #    `wait_for_prop apexd.status activated` (BEFORE zygote-start), using static busybox.
   if [ -f "$G/apex_patch_early.sh" ] && [ -f /new/system/etc/init/hw/init.rc ]; then
     if grep -q '^    exec_start apexd-bootstrap$' /new/system/etc/init/hw/init.rc && \
        ! grep -q 'apex_patch_early.sh' /new/system/etc/init/hw/init.rc; then
       sed -i 's#^    exec_start apexd-bootstrap$#&\n    exec u:r:shell:s0 root root -- /postinstall/busybox sh /postinstall/gbos/apex_patch_early.sh#' /new/system/etc/init/hw/init.rc \
         && log "tremont-apex: injected early busybox apex_patch_early.sh right after apexd-bootstrap"
     fi
+    if grep -q '^    wait_for_prop apexd.status activated$' /new/system/etc/init/hw/init.rc && \
+       ! grep -q 'apex_patch_early.sh.*post' /new/system/etc/init/hw/init.rc; then
+      sed -i 's#^    wait_for_prop apexd.status activated$#&\n    exec u:r:shell:s0 root root -- /postinstall/busybox sh /postinstall/gbos/apex_patch_early.sh post#' /new/system/etc/init/hw/init.rc \
+        && log "tremont-apex: injected late busybox apex_patch_early.sh right after apexd.status activated"
+    fi
+  fi
+
+  # 6. When DEBUG_LOGS=1, mirror vold stderr/stdout to kmsg so any early-fs abort is visible
+  if [ "${DEBUG_LOGS:-0}" = 1 ] && [ -f /new/system/etc/init/vold.rc ]; then
+    cp /new/system/etc/init/vold.rc /tmp/vold.rc.tremont
+    echo "    stdio_to_kmsg" >> /tmp/vold.rc.tremont
+    chmod 644 /tmp/vold.rc.tremont
+    mount --bind /tmp/vold.rc.tremont /new/system/etc/init/vold.rc \
+      && log "tremont-debug: enabled stdio_to_kmsg on vold.rc"
   fi
 }
 

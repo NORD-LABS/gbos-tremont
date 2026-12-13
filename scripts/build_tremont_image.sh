@@ -180,11 +180,17 @@ with open(os.path.join(dst_patched, "MANIFEST"), "w") as f:
 print(f"Wrote curated patched/MANIFEST: {added} Tremont non-AVX donors + BoringSSL/APEX entries ({len(lines)} lines)")
 PYEOF
 
-echo "=== 5. Installing R753T-C7NK hook.sh + hook_tremont.sh + gbos.cfg ==="
+echo "=== 5. Installing R753T-C7NK hook.sh + hook_tremont.sh + gbos.cfg + tzpatch.erofs ==="
 cp "$GBOS_HOST/usb/hook.sh" "$G/hook.sh"
 cp "$TREMONT/usb/hook_tremont.sh" "$G/hook_tremont.sh"
 cp "$TREMONT/usb/apex_patch_early.sh" "$G/apex_patch_early.sh"
 chmod +x "$G/apex_patch_early.sh"
+mkdir -p "$STAGE/gbos/tzpatch"
+if [ -f "$TREMONT/out/tzpatch/tzpatch.erofs" ]; then
+  cp "$TREMONT/out/tzpatch/tzpatch.erofs" "$G/patched/tzpatch.erofs"
+  cp "$TREMONT/out/tzpatch/tzpatch.list" "$G/patched/tzpatch.list"
+  [ -f "$TREMONT/out/tzpatch/tzpatch_apex.list" ] && cp "$TREMONT/out/tzpatch/tzpatch_apex.list" "$G/patched/tzpatch_apex.list"
+fi
 printf '\n# gbOS-Tremont Jasper Lake R753T-C7NK safety lockdown & ANV GPU hook\n[ -f "$G/hook_tremont.sh" ] && . "$G/hook_tremont.sh"\n' >> "$G/hook.sh"
 cp "$TREMONT/usb/gbos.cfg.tremont" "$G/gbos.cfg"
 
