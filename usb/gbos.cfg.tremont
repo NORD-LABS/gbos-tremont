@@ -1,0 +1,47 @@
+# gbOS-Tremont boot configuration for Acer Chromebook Spin 511 R753T-C7NK
+# Target: Intel Jasper Lake (Celeron N4500/N5100, Tremont, no AVX/AVX2/BMI), 4 GB RAM
+# Persistent USB mode (GBOS_EFI + GBOSSYS + GBOS_META + GBOS_DATA)
+
+SHELL_AT=none
+LOAD_I915=auto
+LOAD_WIFI=0
+EXTRA_SLEEP=0
+MODE=boot
+DENSITY=auto
+RESOLUTION=
+
+# Required for Jasper Lake / Tremont (non-AVX/AVX2 handled by kernel software-YMMH #UD emulator + Tremont donors)
+REQUIRE_AVX=0
+
+# Hardware i915 + Tremont Mesa ANV on R753T-C7NK; auto-fallback on non-Intel GPUs
+GPU_SOFTWARE=auto
+GPU_VULKAN=auto
+
+# Hardware bring-up via gbos/modules + Jasper Lake gbos/firmware
+HWDETECT=1
+MODULE_CACHE=1
+SENSOR_HAL=0
+ADAPTIVE_BRIGHTNESS=0
+CAMERA_BRIDGE=0
+FINGERPRINT=0
+THERMAL_HAL=1
+KSU_MANAGER=0
+TRUSTY_VM=0
+
+# 4 GB RAM tuning: 3 GiB fast lz4 compressed zram swap in RAM (no disk writeback)
+ZRAM=75%
+ZRAM_ALGO=lz4
+
+# Persistent USB auto-expansion: expands GBOS_DATA ext4 to fill the 31 GB USB stick on first boot
+DATA_GROW=auto
+
+# Skip SetupWizard + block OTA loops
+SKIP_SETUP=1
+BLOCK_OTA=1
+
+# Boot diagnostics written to GBOSSYS/gbos/logs/boot-N/
+DEBUG_LOGS=1
+KVM_TRACE=0
+
+# Early non-AVX library patching (before first dmctl call)
+[ -f /gbos/gbos/early_patch.sh ] && . /gbos/gbos/early_patch.sh
