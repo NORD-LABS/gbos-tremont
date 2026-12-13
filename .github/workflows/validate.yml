@@ -1,0 +1,85 @@
+name: Validate Sources, Safety & Licensing
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Static Validation, ISA Test Build & Security Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install validation tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck gcc python3
+
+      - name: Validate POSIX shell syntax (sh -n)
+        run: |
+          for f in scripts/*.sh usb/*.sh; do
+            echo "Checking syntax: $f"
+            sh -n "$f"
+          done
+
+      - name: Run ShellCheck (error-level)
+        run: |
+          shellcheck -S error scripts/*.sh usb/*.sh
+
+      - name: Validate Python syntax (py_compile)
+        run: |
+          python3 -m py_compile scripts/*.py kernel/*.py
+
+      - name: Compile strict-Tremont ISA unit test suite (-mno-avx -mno-avx2)
+        run: |
+          gcc -O2 -mno-avx -mno-avx2 -Wall -Wextra -o /tmp/test_tremont_isa kernel/test_tremont_isa.c
+          file /tmp/test_tremont_isa
+
+      - name: Verify SPDX GPL-2.0 headers on kernel sources
+        run: |
+          for f in kernel/isa_emu_tremont.c kernel/isa_emu_tremont.h; do
+            head -n 3 "$f" | grep -q "SPDX-License-Identifier: GPL-2.0"
+          done
+
+      - name: Audit against proprietary binaries, oversized artifacts, PII & local paths
+        run: |
+          python3 - << 'PY'
+          import os, re, subprocess, sys
+
+          tracked = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          bad_exts = (".img", ".erofs", ".efi", ".so", ".ko", ".apex", ".apk", ".zip", ".bin", ".ucode", ".ri", ".tplg")
+          pii_re = re.compile(r"(/Users/[a-zA-Z0-9._-]+|/home/[a-zA-Z0-9._-]+|BEGIN (RSA|OPENSSH|EC) PRIVATE KEY|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,})")
+          errors = []
+
+          for path in tracked:
+              low = path.lower()
+              if low.endswith(bad_exts):
+                  errors.append(f"Forbidden binary artifact tracked in git: {path}")
+              sz = os.path.getsize(path)
+              if sz > 1_048_576:
+                  errors.append(f"Oversized file (>1 MiB) tracked in git: {path} ({sz} bytes)")
+              if path == ".github/workflows/validate.yml" or path in ("CONTRIBUTING.md", "README.md"):
+                  continue
+              try:
+                  txt = open(path, "r", encoding="utf-8").read()
+              except UnicodeDecodeError:
+                  errors.append(f"Non-UTF8 binary file tracked in git: {path}")
+                  continue
+              for i, line in enumerate(txt.splitlines(), 1):
+                  if pii_re.search(line):
+                      errors.append(f"Possible PII/local path/secret at {path}:{i}: {line[:120]}")
+
+          if errors:
+              for e in errors:
+                  print("ERROR:", e)
+              sys.exit(1)
+          print(f"AUDIT PASSED: {len(tracked)} tracked files verified clean.")
+          PY
