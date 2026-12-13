@@ -68,6 +68,8 @@ jobs:
                   errors.append(f"Oversized file (>1 MiB) tracked in git: {path} ({sz} bytes)")
               if path == ".github/workflows/validate.yml" or path in ("CONTRIBUTING.md", "README.md"):
                   continue
+              if path.startswith("docs/assets/") and low.endswith((".png", ".ico", ".jpg", ".jpeg", ".webp")):
+                  continue
               try:
                   txt = open(path, "r", encoding="utf-8").read()
               except UnicodeDecodeError:

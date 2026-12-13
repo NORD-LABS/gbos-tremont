@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/favicon.svg" width="84" height="84" alt="gbOS-Tremont Icon" />
+  <img src="docs/assets/icon.png" width="116" height="116" alt="gbOS-Tremont Icon" />
 </p>
 
 <h1 align="center">gbOS-Tremont</h1>
