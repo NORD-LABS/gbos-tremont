@@ -105,7 +105,8 @@ if [ "$OS" = "Darwin" ]; then
   diskutil list "$TARGET_DEV"
 
   echo "=== Verifying SHA-256 read-back ==="
-  READBACK_SHA=$(sudo dd if="$RAW_DEV" bs=4m count=$((IMG_BYTES / 4194304)) 2>/dev/null | shasum -a 256 | awk '{print $1}')
+  diskutil unmountDisk "$TARGET_DEV" >/dev/null 2>&1 || true
+  READBACK_SHA=$(sudo dd if="$RAW_DEV" bs=1m count=$((IMG_BYTES / 1048576)) 2>/dev/null | shasum -a 256 | awk '{print $1}')
   echo "  Expected: $EXPECTED_SHA"
   echo "  Readback: $READBACK_SHA"
   [ "$READBACK_SHA" = "$EXPECTED_SHA" ] || { echo "ERROR: SHA-256 MISMATCH!" >&2; exit 1; }
@@ -162,7 +163,7 @@ elif [ "$OS" = "Linux" ]; then
   sudo sfdisk -l "$TARGET_DEV"
 
   echo "=== Verifying SHA-256 read-back ==="
-  READBACK_SHA=$(sudo dd if="$TARGET_DEV" bs=4M count=$((IMG_BYTES / 4194304)) iflag=direct 2>/dev/null | sha256sum | awk '{print $1}')
+  READBACK_SHA=$(sudo dd if="$TARGET_DEV" bs=1M count=$((IMG_BYTES / 1048576)) iflag=direct 2>/dev/null | sha256sum | awk '{print $1}')
   echo "  Expected: $EXPECTED_SHA"
   echo "  Readback: $READBACK_SHA"
   [ "$READBACK_SHA" = "$EXPECTED_SHA" ] || { echo "ERROR: SHA-256 MISMATCH!" >&2; exit 1; }
