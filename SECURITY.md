@@ -26,5 +26,5 @@ Because genuine Googlebook OS images include automated UEFI/coreboot firmware up
 
 If you discover a bug that could weaken Chromebook firmware/eMMC safety lockdowns, cause kernel memory corruption in `kernel/isa_emu_tremont.c`, or expose host system disks in `scripts/flash_usb_safe.sh`:
 
-* Please report it privately via **GitHub Security Advisories** on `NORDIQ-LABS/gbos-tremont` rather than opening a public issue before a fix is available.
+* Please report it privately via **GitHub Security Advisories** on `NORD-LABS/gbos-tremont` rather than opening a public issue before a fix is available.
 * Include reproduction steps, target hardware/QEMU flags, and relevant kernel/init logs (`kmsg.log`, `stage0-dmesg.txt`).

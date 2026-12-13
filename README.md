@@ -10,7 +10,7 @@
 > [!WARNING]
 > **Experimental Research Project — Read Before Using**
 >
-> * **No Affiliation**: This project is an independent open-source engineering experiment by **NØRDIQ LABS**. It is **not** affiliated with, endorsed by, or supported by Google LLC, Acer Inc., or Intel Corporation.
+> * **No Affiliation**: This project is an independent open-source engineering experiment by **NORD LABS** (part of ISO NORD). It is **not** affiliated with, endorsed by, or supported by Google LLC, Acer Inc., or Intel Corporation.
 > * **Unverified Hardware & Graphical Boot**: As of `v0.1.0-alpha.1`, boot progression has been experimentally verified **only inside QEMU under strict Tremont CPU restrictions** (through `zygote` and `surfaceflinger` startup, plus OVMF UEFI boot). **Full graphical desktop boot (`sys.boot_completed=1`) and physical Chromebook (`R753T-C7NK`) execution remain UNVERIFIED.**
 > * **Not Production Ready**: Runs with `androidboot.selinux=permissive` and `androidboot.verifiedbootstate=orange`. Intended strictly for non-destructive external USB booting on user-owned Developer Mode hardware.
 > * **No Proprietary Redistribution**: This repository contains **zero** proprietary Google binaries, recovery images, patched ELFs, or firmware blobs. All third-party inputs are downloaded locally from official upstream sources by the user.
@@ -112,7 +112,7 @@ Every proprietary component (Googlebook OS `lapis` recovery image and Android 17
 
 ```sh
 # 1. Clone this repository
-git clone https://github.com/NORDIQ-LABS/gbos-tremont.git
+git clone https://github.com/NORD-LABS/gbos-tremont.git
 cd gbos-tremont
 
 # 2. Fetch pinned upstream gbos-x86, build gbos-tremont-tools Docker image,

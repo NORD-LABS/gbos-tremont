@@ -18,7 +18,7 @@ Thank you for your interest in contributing to **gbos-tremont**, an experimental
 
 ## Development Workflow
 
-1. Fork `NORDIQ-LABS/gbos-tremont` and create a feature branch.
+1. Fork `NORD-LABS/gbos-tremont` and create a feature branch.
 2. When modifying `kernel/isa_emu_tremont.c`:
    * Add a corresponding unit test in `kernel/test_tremont_isa.c` exercising the exact instruction encoding, register state, and edge cases.
    * Run `sh scripts/test_qemu_isa.sh` and confirm `0 FAIL` (`TREMONT_ISA_EMU_PASS`).
