@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="gbOS-Tremont Favicon">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="chip-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#C084FC"/>
+    </linearGradient>
+    <linearGradient id="gem" x1="8%" y1="12%" x2="92%" y2="88%">
+      <stop offset="0%" stop-color="#1BA1E3"/>
+      <stop offset="50%" stop-color="#5489D6"/>
+      <stop offset="80%" stop-color="#9B72CB"/>
+      <stop offset="100%" stop-color="#D96570"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded dark app icon base -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)" stroke="url(#chip-stroke)" stroke-width="3"/>
+  <!-- Tremont CPU die pins -->
+  <g stroke="#64748B" stroke-width="4" stroke-linecap="round">
+    <line x1="44" y1="22" x2="44" y2="30"/>
+    <line x1="64" y1="22" x2="64" y2="30"/>
+    <line x1="84" y1="22" x2="84" y2="30"/>
+    <line x1="44" y1="98" x2="44" y2="106"/>
+    <line x1="64" y1="98" x2="64" y2="106"/>
+    <line x1="84" y1="98" x2="84" y2="106"/>
+    <line x1="22" y1="44" x2="30" y2="44"/>
+    <line x1="22" y1="64" x2="30" y2="64"/>
+    <line x1="22" y1="84" x2="30" y2="84"/>
+    <line x1="98" y1="44" x2="106" y2="44"/>
+    <line x1="98" y1="64" x2="106" y2="64"/>
+    <line x1="98" y1="84" x2="106" y2="84"/>
+  </g>
+  <!-- Silicon package body -->
+  <rect x="30" y="30" width="68" height="68" rx="14" fill="#0B1120" stroke="url(#chip-stroke)" stroke-width="3.5"/>
+  <!-- Stylized "T" (Tremont) monogram -->
+  <path d="M44 46 H74 V54 H63 V84 H55 V54 H44 Z" fill="#F8FAFC"/>
+  <!-- Gemini sparkle accent -->
+  <path fill="url(#gem)" d="M84 52 C84 61.5 91.5 69 101 69 C91.5 69 84 76.5 84 86 C84 76.5 76.5 69 67 69 C76.5 69 84 61.5 84 52 Z"/>
+</svg>

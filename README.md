@@ -1,12 +1,20 @@
-# gbOS-Tremont
+<p align="center">
+  <img src="docs/assets/favicon.svg" width="84" height="84" alt="gbOS-Tremont Icon" />
+</p>
 
-**Experimental port of genuine Googlebook OS (Aluminium OS / `lapis-user/17068098`, Android 17 Desktop) to non-AVX Intel Jasper Lake (Tremont) x86-64 Chromebooks.**
+<h1 align="center">gbOS-Tremont</h1>
 
-[![Status: Experimental Alpha](https://img.shields.io/badge/status-experimental%20alpha-orange.svg)](#current-status--honest-limitations)
-[![License: GPL-2.0-only](https://img.shields.io/badge/License-GPL--2.0--only-blue.svg)](LICENSE)
-[![Target: Intel Jasper Lake / Tremont](https://img.shields.io/badge/target-Intel%20Jasper%20Lake%20(Tremont)-informational.svg)](#hardware-compatibility-matrix)
-[![QEMU Strict-Tremont ISA Tests](https://img.shields.io/badge/QEMU%20ISA%20tests-14%2F14%20PASS-brightgreen.svg)](#the-14-boot-chronicle--technical-breakthroughs)
-[![Made with Gemini](https://img.shields.io/badge/Made%20with-Gemini-4285F4?logo=googlegemini&logoColor=white)](#made-with-gemini)
+<p align="center">
+  <strong>Experimental port of genuine Googlebook OS (Aluminium OS / <code>lapis-user/17068098</code>, Android 17 Desktop) to non-AVX Intel Jasper Lake (Tremont) x86-64 Chromebooks.</strong>
+</p>
+
+<p align="center">
+  <a href="#hardware-compatibility-matrix"><img src="https://img.shields.io/badge/status-experimental%20alpha-orange.svg" alt="Status: Experimental Alpha" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--2.0--only-blue.svg" alt="License: GPL-2.0-only" /></a>
+  <a href="#hardware-compatibility-matrix"><img src="https://img.shields.io/badge/target-Intel%20Jasper%20Lake%20(Tremont)-informational.svg" alt="Target: Intel Jasper Lake / Tremont" /></a>
+  <a href="#the-14-boot-chronicle--technical-breakthroughs"><img src="https://img.shields.io/badge/QEMU%20ISA%20tests-14%2F14%20PASS-brightgreen.svg" alt="QEMU Strict-Tremont ISA Tests" /></a>
+  <a href="#made-with-gemini"><img src="https://img.shields.io/badge/Made%20with-Gemini-4285F4?logo=googlegemini&logoColor=white" alt="Made with Gemini" /></a>
+</p>
 
 > [!WARNING]
 > **Experimental Research Project — Read Before Using**
@@ -15,6 +23,28 @@
 > * **Unverified Hardware & Graphical Boot**: As of `v0.1.0-alpha.1`, boot progression has been experimentally verified **only inside QEMU under strict Tremont CPU restrictions** (through `zygote` and `surfaceflinger` startup, plus OVMF UEFI boot). **Full graphical desktop boot (`sys.boot_completed=1`) and physical Chromebook (`R753T-C7NK`) execution remain UNVERIFIED.**
 > * **Not Production Ready**: Runs with `androidboot.selinux=permissive` and `androidboot.verifiedbootstate=orange`. Intended strictly for non-destructive external USB booting on user-owned Developer Mode hardware.
 > * **No Proprietary Redistribution**: This repository contains **zero** proprietary Google binaries, recovery images, patched ELFs, or firmware blobs. All third-party inputs are downloaded locally from official upstream sources by the user.
+
+---
+
+## Made with Gemini
+
+<table>
+  <tr>
+    <td width="84" align="center" valign="middle">
+      <img src="docs/assets/gemini-logo.svg" width="56" height="56" alt="Gemini Logo" />
+    </td>
+    <td>
+      <strong>Engineered autonomously with Google Gemini (via Antigravity)</strong><br/>
+      From initial silicon feasibility analysis through 14 iterative QEMU strict-Tremont debugging boots, the entire <code>gbos-tremont</code> engineering stack was designed, implemented, compiled, debugged, and verified using <strong>Gemini</strong> under human supervision by <strong>NORD LABS</strong>.
+    </td>
+  </tr>
+</table>
+
+* **Kernel `#UD` Software-YMMH Emulator** (`kernel/isa_emu_tremont.c`): full 256-bit YMM register virtualization, sleepable demand-paging retry outside `fpregs_lock()`, 64-op basic-block run-ahead, and AVX2 VSIB `VPGATHER*`/`VGATHER*` support — **14/14 PASS** on ISA unit tests and **11.5M+ instructions emulated** with **0 unhandled `#UD` opcodes**.
+* **Silicon-Level `tzcnt`/`lzcnt` Discovery & Binary Trap Patcher**: bisected silent `bsf`/`bsr` corruption on non-BMI1/non-ABM Tremont silicon and built a 656-ELF `0x06`/`0x07` trap patcher with **656/656 exact original EROFS `security.selinux` labels**.
+* **End-to-End Reproducible Build & Safety Pipeline**: native `-march=tremont` FIPS BoringSSL & Mesa Intel ANV Vulkan builds, Jasper Lake firmware integration, `R753T-C7NK` SPI/TPM/eMMC safety lockdown, and OVMF UEFI boot verification.
+
+> *Note: "Made with Gemini" credits the AI tooling used to build this open-source project. This repository remains an independent NORD LABS experiment and is not officially affiliated with or endorsed by Google LLC.*
 
 ---
 
@@ -257,29 +287,6 @@ gbos-tremont/
 ├── SECURITY.md                          # Security model & hardware safety architecture
 └── CHANGELOG.md                         # Release notes & version history
 ```
-
----
-
-## Made with Gemini
-
-<table>
-  <tr>
-    <td width="84" align="center" valign="middle">
-      <img src="docs/assets/gemini-logo.svg" width="56" height="56" alt="Gemini Logo" />
-    </td>
-    <td>
-      <strong>Engineered autonomously with Google Gemini (via Antigravity)</strong><br/>
-      From initial silicon feasibility analysis through 14 iterative QEMU strict-Tremont debugging boots, the entire <code>gbos-tremont</code> engineering stack was designed, implemented, compiled, debugged, and verified using <strong>Gemini</strong> under human supervision by <strong>NORD LABS</strong>.
-    </td>
-  </tr>
-</table>
-
-Key breakthroughs achieved during the autonomous Gemini engineering session:
-* **Kernel `#UD` Software-YMMH Emulator** (`kernel/isa_emu_tremont.c`): full 256-bit YMM register virtualization, sleepable demand-paging retry outside `fpregs_lock()`, 64-op basic-block run-ahead, and AVX2 VSIB `VPGATHER*`/`VGATHER*` support — **14/14 PASS** on ISA unit tests and **11.5M+ instructions emulated** with **0 unhandled `#UD` opcodes**.
-* **Silicon-Level `tzcnt`/`lzcnt` Discovery & Binary Trap Patcher**: bisected silent `bsf`/`bsr` corruption on non-BMI1/non-ABM Tremont silicon and built a 656-ELF `0x06`/`0x07` trap patcher with **656/656 exact original EROFS `security.selinux` labels**.
-* **End-to-End Reproducible Build & Safety Pipeline**: native `-march=tremont` FIPS BoringSSL & Mesa Intel ANV Vulkan builds, Jasper Lake firmware integration, `R753T-C7NK` SPI/TPM/eMMC safety lockdown, and OVMF UEFI boot verification.
-
-> *Note: "Made with Gemini" credits the AI tooling used to build this open-source project. This repository remains an independent NORD LABS experiment and is not officially affiliated with or endorsed by Google LLC.*
 
 ---
 
